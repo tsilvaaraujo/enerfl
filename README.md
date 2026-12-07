@@ -150,16 +150,23 @@ compare_runs_to_csv(profiler_fedavg, profiler_fedprox, profiler_fedadam, path="c
 
 ### Profiler constructor options
 
+The `enable_*` collector flags only affect phases measured with `Profiler.measure()`. Collectors report the values passed in the `measure()` context and measure nothing themselves, except timing. A Flower run wrapped with `profiled()` records its columns directly, so these flags do not change its CSV. See [Collectors](docs/csv-columns.md#collectors-profilermeasure) for the columns each one writes.
+
 | Parameter | Default | Description |
 |---|---|---|
-| `enable_timing` | `True` | Per-phase wall-clock timing |
-| `enable_payload_size` | `True` | Protobuf wire-size estimation |
-| `enable_update_count` | `True` | Messages sent/received counts |
-| `enable_message_count` | `False` | Detailed message counting |
-| `enable_weights_count` | `False` | Weight tensor counts |
-| `enable_compression` | `False` | Compression/sparsity ratios |
-| `enable_carbon` | `False` | CO₂ emissions via CodeCarbon |
-| `algorithm_name` | `""` | Tag for CSV export and comparison |
+| `enable_timing` | `True` | Collector: duration of each `measure()` block (`<phase>_time`) |
+| `enable_update_count` | `True` | Collector: `updates_sent` / `updates_received` from the context |
+| `enable_payload_size` | `True` | Collector: `payload_bytes_sent` / `payload_bytes_received` from the context |
+| `enable_message_count` | `False` | Collector: length of the `messages` / `replies` in the context |
+| `enable_weights_count` | `False` | Collector: `weights_sent` from the context |
+| `enable_compression` | `False` | Collector: compression and sparsity ratios from the bytes and parameter counts in the context |
+| `enable_carbon` | `False` | Server energy and emissions via CodeCarbon (`total_energy_joules`, `total_emissions_kg`, `total_carbon_duration`) |
+| `carbon_tracker_kwargs` | `None` | Arguments for the CodeCarbon tracker, e.g. `{"country_iso_code": "FRA"}` |
+| `stream_csv_path` | `None` | CSV written round by round and rewritten at the end of the run |
+| `network_interface` | `None` | Interface whose counters give the payload bytes; all interfaces except `lo` when unset |
+| `algorithm_name` | `""` | Tag for CSV export and comparison; `profiled()` uses the strategy class name when empty |
+| `round_num` | `0` | Initial round number |
+| `enabled` | `True` | `False` disables collectors, carbon tracking, the CSV and the metadata; `profiled()` then returns the strategy unwrapped |
 | `run_id` | generated | Identifier of the run (see [Run metadata](#run-metadata)) |
 | `metadata_path` | next to the CSV | Where to write the run's JSON metadata |
 
