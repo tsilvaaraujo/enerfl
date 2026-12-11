@@ -1,8 +1,10 @@
 from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
-from .sampler import Sampler
 from .backends.null import NullBackend
+from .recorder import EnergyRecorder
+from .sampler import Sampler
 from .types import Domain, EnergyCounter, EnergySource, Method, PowerMeter
+from .writer import TimeSeriesWriter
 
 DEFAULT_BACKENDS: tuple[type[Backend], ...] = (NullBackend,)
 
@@ -20,6 +22,8 @@ __all__ = [
     "EnergyAccumulator",
     "SourceEnergy",
     "Sampler",
+    "TimeSeriesWriter",
+    "EnergyRecorder",
     "Backend",
     "NullBackend",
     "discover_all",
