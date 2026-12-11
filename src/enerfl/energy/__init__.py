@@ -1,6 +1,7 @@
 from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
 from .backends.null import NullBackend
+from .lock import AlreadyRecording, MachineLock, default_lock_path
 from .recorder import EnergyRecorder
 from .sampler import Sampler
 from .types import Domain, EnergyCounter, EnergySource, Method, PowerMeter
@@ -24,6 +25,9 @@ __all__ = [
     "Sampler",
     "TimeSeriesWriter",
     "EnergyRecorder",
+    "MachineLock",
+    "AlreadyRecording",
+    "default_lock_path",
     "Backend",
     "NullBackend",
     "discover_all",
