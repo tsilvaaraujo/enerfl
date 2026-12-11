@@ -1,3 +1,4 @@
+from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
 from .backends.null import NullBackend
 from .types import Domain, EnergyCounter, EnergySource, Method, PowerMeter
@@ -15,6 +16,8 @@ __all__ = [
     "EnergySource",
     "EnergyCounter",
     "PowerMeter",
+    "EnergyAccumulator",
+    "SourceEnergy",
     "Backend",
     "NullBackend",
     "discover_all",
