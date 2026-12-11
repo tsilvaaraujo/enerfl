@@ -48,6 +48,7 @@ class _SourceState:
 class EnergyAccumulator:
     def __init__(self, sources: Iterable[EnergySource]) -> None:
         self._states = [_SourceState(source) for source in sources]
+        self._by_source = {state.source: state for state in self._states}
 
     def observe(self, now: float, values: list[float]) -> None:
         if len(values) != len(self._states):
@@ -56,6 +57,9 @@ class EnergyAccumulator:
             )
         for state, value in zip(self._states, values):
             state.observe(now, value)
+
+    def observe_one(self, source: EnergySource, now: float, value: float) -> None:
+        self._by_source[source].observe(now, value)
 
     def snapshot(self) -> list[SourceEnergy]:
         return [
