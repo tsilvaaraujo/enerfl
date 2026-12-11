@@ -1,6 +1,7 @@
 from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
 from .backends.null import NullBackend
+from .backends.rapl import RaplBackend
 from .lock import AlreadyRecording, MachineLock, default_lock_path
 from .recorder import EnergyRecorder
 from .sampler import Sampler
@@ -30,6 +31,7 @@ __all__ = [
     "default_lock_path",
     "Backend",
     "NullBackend",
+    "RaplBackend",
     "discover_all",
     "discover_default",
     "DEFAULT_BACKENDS",
