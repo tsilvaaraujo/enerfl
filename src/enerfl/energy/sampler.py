@@ -1,6 +1,6 @@
 import threading
 from collections.abc import Callable, Iterable
-from time import monotonic, time_ns
+from time import monotonic, thread_time, time_ns
 
 from .._safe import guard
 from .accumulator import EnergyAccumulator, SourceEnergy
@@ -31,10 +31,15 @@ class Sampler:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._ticks = 0
+        self._cpu_seconds = 0.0
 
     @property
     def ticks(self) -> int:
         return self._ticks
+
+    @property
+    def cpu_seconds(self) -> float:
+        return self._cpu_seconds
 
     def sample_once(self) -> None:
         now = self._clock()
@@ -58,9 +63,13 @@ class Sampler:
             return self._accumulator.total_joules()
 
     def _run(self) -> None:
-        while not self._stop.is_set():
-            self.sample_once()
-            self._stop.wait(self._interval_s)
+        cpu_start = thread_time()
+        try:
+            while not self._stop.is_set():
+                self.sample_once()
+                self._stop.wait(self._interval_s)
+        finally:
+            self._cpu_seconds += thread_time() - cpu_start
 
     def start(self) -> "Sampler":
         if self._thread is not None:
