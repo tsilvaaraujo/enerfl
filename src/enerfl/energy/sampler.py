@@ -1,12 +1,14 @@
 import threading
 from collections.abc import Callable, Iterable
-from time import monotonic
+from time import monotonic, time_ns
 
 from .._safe import guard
 from .accumulator import EnergyAccumulator, SourceEnergy
 from .types import EnergySource
 
 DEFAULT_INTERVAL_S = 1.0
+
+TickCallback = Callable[[int, list[SourceEnergy]], None]
 
 
 class Sampler:
@@ -16,11 +18,15 @@ class Sampler:
         *,
         interval_s: float = DEFAULT_INTERVAL_S,
         clock: Callable[[], float] = monotonic,
+        wall_clock: Callable[[], int] = time_ns,
+        on_tick: TickCallback | None = None,
     ) -> None:
         self._sources = list(sources)
         self._accumulator = EnergyAccumulator(self._sources)
         self._interval_s = interval_s
         self._clock = clock
+        self._wall_clock = wall_clock
+        self._on_tick = on_tick
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -32,12 +38,16 @@ class Sampler:
 
     def sample_once(self) -> None:
         now = self._clock()
+        wall_ns = self._wall_clock()
         for source in self._sources:
             with guard(f"energy.sample.{source.device}"):
                 value = source.read()
                 with self._lock:
                     self._accumulator.observe_one(source, now, value)
         self._ticks += 1
+        if self._on_tick is not None:
+            with guard("energy.on_tick"):
+                self._on_tick(wall_ns, self.snapshot())
 
     def snapshot(self) -> list[SourceEnergy]:
         with self._lock:
