@@ -1,5 +1,6 @@
 from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
+from .backends.amdsmi import AmdsmiBackend
 from .backends.hwmon import HwmonBackend
 from .backends.null import NullBackend
 from .backends.nvml import NvmlBackend
@@ -38,6 +39,7 @@ __all__ = [
     "HwmonBackend",
     "PmCountersBackend",
     "NvmlBackend",
+    "AmdsmiBackend",
     "discover_all",
     "discover_default",
     "DEFAULT_BACKENDS",

@@ -1,3 +1,4 @@
+from .amdsmi import AmdsmiBackend, AmdsmiEnergyCounter, AmdsmiPowerMeter
 from .hwmon import HwmonBackend, HwmonEnergyCounter, HwmonPowerMeter
 from .null import NullBackend
 from .nvml import NvmlBackend, NvmlEnergyCounter, NvmlPowerMeter
@@ -21,4 +22,7 @@ __all__ = [
     "NvmlBackend",
     "NvmlEnergyCounter",
     "NvmlPowerMeter",
+    "AmdsmiBackend",
+    "AmdsmiEnergyCounter",
+    "AmdsmiPowerMeter",
 ]
