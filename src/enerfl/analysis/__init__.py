@@ -4,6 +4,7 @@ from .closure import (
     ClosureTerm,
     check_closure,
 )
+from .job import JobEnergy, parse_sacct_energy, read_sacct_energy
 from .phases import (
     AttributionResult,
     PhaseEnergy,
@@ -30,4 +31,7 @@ __all__ = [
     "AttributionResult",
     "attribute_by_device",
     "attribute_by_domain",
+    "JobEnergy",
+    "read_sacct_energy",
+    "parse_sacct_energy",
 ]
