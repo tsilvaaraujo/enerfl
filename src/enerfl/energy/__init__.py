@@ -2,6 +2,7 @@ from .accumulator import EnergyAccumulator, SourceEnergy
 from .backend import Backend, discover_all
 from .backends.hwmon import HwmonBackend
 from .backends.null import NullBackend
+from .backends.pm_counters import PmCountersBackend
 from .backends.rapl import RaplBackend
 from .lock import AlreadyRecording, MachineLock, default_lock_path
 from .recorder import EnergyRecorder
@@ -34,6 +35,7 @@ __all__ = [
     "NullBackend",
     "RaplBackend",
     "HwmonBackend",
+    "PmCountersBackend",
     "discover_all",
     "discover_default",
     "DEFAULT_BACKENDS",
