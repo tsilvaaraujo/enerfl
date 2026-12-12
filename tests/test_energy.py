@@ -10,7 +10,6 @@ from enerfl.energy import (
     NullBackend,
     PowerMeter,
     discover_all,
-    discover_default,
 )
 
 
@@ -66,10 +65,9 @@ def test_source_base_classes_cannot_be_instantiated():
             cls(domain=Domain.NODE, device="node", min_interval_s=1.0)
 
 
-def test_null_backend_and_default_discovery_are_empty():
+def test_null_backend_discovers_nothing():
     assert NullBackend.name == "null"
     assert NullBackend.discover() == []
-    assert discover_default() == []
 
 
 def test_discover_all_concatenates_sources_from_backends():
