@@ -7,6 +7,7 @@ from .backends.null import NullBackend
 from .backends.nvml import NvmlBackend
 from .backends.pm_counters import PmCountersBackend
 from .backends.rapl import RaplBackend
+from .events import PhaseLogWriter
 from .lock import AlreadyRecording, MachineLock, default_lock_path
 from .recorder import EnergyRecorder
 from .sampler import Sampler
@@ -29,6 +30,7 @@ __all__ = [
     "SourceEnergy",
     "Sampler",
     "TimeSeriesWriter",
+    "PhaseLogWriter",
     "EnergyRecorder",
     "MachineLock",
     "AlreadyRecording",
