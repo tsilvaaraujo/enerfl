@@ -113,6 +113,28 @@ def test_domain_energy_sums_sources_in_that_domain(tmp_path):
     assert ts.domain_energy_in_window(Domain.DRAM, 0, SECOND) == 20.0
 
 
+def test_span_covers_the_full_sampled_range(tmp_path):
+    path = tmp_path / "node.csv"
+    rows = [
+        (SECOND, [SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 0.0)]),
+        (
+            5 * SECOND,
+            [
+                SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 50.0),
+                SourceEnergy(Domain.GPU, "gpu0", Method.POWER, 90.0),
+            ],
+        ),
+    ]
+    write_rows(path, rows)
+    ts = EnergyTimeSeries.from_csv(str(path))
+    assert ts.span() == (SECOND, 5 * SECOND)
+
+
+def test_span_is_none_for_an_empty_series():
+    series = make_series([])
+    assert series.span() is None
+
+
 def test_unknown_device_raises(tmp_path):
     path = tmp_path / "node.csv"
     write_rows(path, [(0, [SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 0.0)])])

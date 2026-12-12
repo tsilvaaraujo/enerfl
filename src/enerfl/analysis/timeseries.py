@@ -44,6 +44,11 @@ class SourceSeries:
     def energy_between(self, start_ns: int, end_ns: int) -> float:
         return self.cumulative_at(end_ns) - self.cumulative_at(start_ns)
 
+    def span(self) -> tuple[int, int] | None:
+        if not self._t:
+            return None
+        return (self._t[0], self._t[-1])
+
 
 class EnergyTimeSeries:
     def __init__(self, series: dict[str, SourceSeries]) -> None:
@@ -75,6 +80,14 @@ class EnergyTimeSeries:
 
     def series(self, device: str) -> SourceSeries:
         return self._series[device]
+
+    def span(self) -> tuple[int, int] | None:
+        spans = [
+            source.span() for source in self._series.values() if source.span()
+        ]
+        if not spans:
+            return None
+        return (min(start for start, _ in spans), max(end for _, end in spans))
 
     def energy_in_window(self, device: str, start_ns: int, end_ns: int) -> float:
         return self._series[device].energy_between(start_ns, end_ns)
