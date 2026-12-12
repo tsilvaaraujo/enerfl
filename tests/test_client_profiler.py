@@ -1,7 +1,23 @@
 import time
 
 import enerfl.client as client_mod
+from enerfl._safe import failure_sites, reset_failures
+from enerfl.analysis import PhaseLog
 from enerfl.client import ClientProfiler
+from enerfl.energy import PhaseLogWriter
+
+
+class FakeClock:
+    def __init__(self, values):
+        self._values = list(values)
+
+    def __call__(self):
+        return self._values.pop(0)
+
+
+class BoomWriter:
+    def mark(self, phase, **_kwargs):
+        raise RuntimeError("disk full")
 
 
 class _FakeTracker:
@@ -81,6 +97,55 @@ def test_carbon_delta_never_negative(monkeypatch):
     fake.values["total_energy_joules"] = 40.0
 
     assert cp.stop_carbon()["total_energy_joules"] == 0.0
+
+
+def test_stages_mark_phases_and_wait_closes_the_active_work(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([10, 20, 30]))
+    cp = ClientProfiler(enable_carbon=False, phase_log=writer)
+    with cp.stage("local_training"):
+        pass
+    with cp.stage("local_evaluation"):
+        pass
+    cp.mark("wait")
+
+    log = PhaseLog.from_csv(str(path))
+    intervals = [
+        (i.start_ns, i.end_ns, i.phase) for i in log.intervals(end_ns=40)
+    ]
+    assert intervals == [
+        (10, 20, "local_training"),
+        (20, 30, "local_evaluation"),
+        (30, 40, "wait"),
+    ]
+
+
+def test_no_phase_log_times_without_writing(tmp_path):
+    cp = ClientProfiler(enable_carbon=False)
+    with cp.stage("local_training"):
+        time.sleep(0.01)
+    cp.mark("wait")
+    assert cp.get_timing("local_training") >= 0.01
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_disabled_profiler_does_not_mark(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([1, 2]))
+    cp = ClientProfiler(enabled=False, enable_carbon=False, phase_log=writer)
+    with cp.stage("local_training"):
+        pass
+    cp.mark("wait")
+    assert not path.exists()
+
+
+def test_phase_log_failure_is_isolated_from_training():
+    reset_failures()
+    cp = ClientProfiler(enable_carbon=False, phase_log=BoomWriter())
+    with cp.stage("local_training"):
+        time.sleep(0.001)
+    assert cp.get_timing("local_training") is not None
+    assert failure_sites().get("client.phase.mark") >= 1
 
 
 def test_from_metric_record_roundtrip():
