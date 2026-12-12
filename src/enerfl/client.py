@@ -1,10 +1,13 @@
 import time
 from contextlib import contextmanager
-from typing import Any, Generator
+from typing import TYPE_CHECKING, Any, Generator
 
 from ._safe import guard, report_failure
 from .carbon import CarbonTracker, get_global_tracker
 from .csv_writer import MetricsCSVWriter
+
+if TYPE_CHECKING:
+    from .energy import PhaseLogWriter
 
 FL_CLIENT_STAGES = (
     "data_loading",
@@ -28,6 +31,7 @@ class ClientProfiler:
         enable_carbon: bool = False,
         algorithm_name: str = "",
         enabled: bool = True,
+        phase_log: "PhaseLogWriter | None" = None,
         **carbon_kwargs: Any,
     ) -> None:
         self._enabled = enabled
@@ -35,6 +39,7 @@ class ClientProfiler:
         self._payload_bytes: dict[str, int] = {}
         self._extras: dict[str, dict[str, Any]] = {}
         self._algorithm_name = algorithm_name
+        self._phase_log = phase_log if enabled else None
         self._carbon_tracker: CarbonTracker | None = None
         self._carbon_snapshot: dict[str, float] = {}
         self._carbon_baseline: dict[str, float] = {}
@@ -62,6 +67,7 @@ class ClientProfiler:
             self._payload_bytes[name] = payload_bytes
         if extra:
             self._extras.setdefault(name, {}).update(extra)
+        self.mark(name)
         t0 = time.perf_counter()
         try:
             yield
@@ -69,6 +75,12 @@ class ClientProfiler:
             self._timings[name] = time.perf_counter() - t0
 
     measure = stage
+
+    def mark(self, phase: str) -> None:
+        if self._phase_log is None:
+            return
+        with guard("client.phase.mark"):
+            self._phase_log.mark(phase)
 
     def record(self, name: str, **metrics: Any) -> None:
         self._extras.setdefault(name, {}).update(metrics)
