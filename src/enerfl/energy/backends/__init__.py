@@ -1,5 +1,6 @@
 from .hwmon import HwmonBackend, HwmonEnergyCounter, HwmonPowerMeter
 from .null import NullBackend
+from .nvml import NvmlBackend, NvmlEnergyCounter, NvmlPowerMeter
 from .pm_counters import (
     PmCountersBackend,
     PmCountersEnergyCounter,
@@ -17,4 +18,7 @@ __all__ = [
     "PmCountersBackend",
     "PmCountersEnergyCounter",
     "PmCountersPowerMeter",
+    "NvmlBackend",
+    "NvmlEnergyCounter",
+    "NvmlPowerMeter",
 ]
