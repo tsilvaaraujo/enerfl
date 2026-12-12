@@ -1,5 +1,6 @@
 from .amdsmi import AmdsmiBackend, AmdsmiEnergyCounter, AmdsmiPowerMeter
 from .hwmon import HwmonBackend, HwmonEnergyCounter, HwmonPowerMeter
+from .model import ModelBackend, ModelPowerMeter, ModelSpec
 from .null import NullBackend
 from .nvml import NvmlBackend, NvmlEnergyCounter, NvmlPowerMeter
 from .pm_counters import (
@@ -25,4 +26,7 @@ __all__ = [
     "AmdsmiBackend",
     "AmdsmiEnergyCounter",
     "AmdsmiPowerMeter",
+    "ModelBackend",
+    "ModelPowerMeter",
+    "ModelSpec",
 ]
