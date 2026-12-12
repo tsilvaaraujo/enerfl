@@ -10,14 +10,13 @@ from .backends.rapl import RaplBackend
 from .lock import AlreadyRecording, MachineLock, default_lock_path
 from .recorder import EnergyRecorder
 from .sampler import Sampler
+from .selection import AUTOMATIC_BACKENDS, select_sources
 from .types import Domain, EnergyCounter, EnergySource, Method, PowerMeter
 from .writer import TimeSeriesWriter
 
-DEFAULT_BACKENDS: tuple[type[Backend], ...] = (NullBackend,)
-
 
 def discover_default() -> list[EnergySource]:
-    return discover_all(DEFAULT_BACKENDS)
+    return select_sources(AUTOMATIC_BACKENDS)
 
 
 __all__ = [
@@ -46,5 +45,6 @@ __all__ = [
     "ModelSpec",
     "discover_all",
     "discover_default",
-    "DEFAULT_BACKENDS",
+    "select_sources",
+    "AUTOMATIC_BACKENDS",
 ]
