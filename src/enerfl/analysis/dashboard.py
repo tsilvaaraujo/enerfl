@@ -399,6 +399,51 @@ def communication_figure(
     return figure
 
 
+_CARBON_TILES = (
+    ("energy_joules", "Energy", " J", ".3s"),
+    ("emissions_kg", "Emissions", " kg CO2e", ".4g"),
+)
+
+
+def carbon_figure(
+    carbon: Mapping[str, float | None],
+    *,
+    dark: bool = False,
+    title: str = "Carbon",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    tiles = [
+        (label, carbon[key], suffix, valueformat)
+        for key, label, suffix, valueformat in _CARBON_TILES
+        if carbon.get(key) is not None
+    ]
+    figure = go.Figure()
+    for column, (label, value, suffix, valueformat) in enumerate(tiles):
+        figure.add_trace(
+            go.Indicator(
+                mode="number",
+                value=value,
+                number={
+                    "suffix": suffix,
+                    "valueformat": valueformat,
+                    "font": {"color": _INK[mode]},
+                },
+                title={"text": label, "font": {"color": _INK2[mode]}},
+                domain={"row": 0, "column": column},
+            )
+        )
+    figure.update_layout(
+        title=title,
+        grid={"rows": 1, "columns": max(len(tiles), 1), "pattern": "independent"},
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    return figure
+
+
 def write_dashboard(
     figures: Iterable,
     path: str,
@@ -447,6 +492,9 @@ def build_dashboard(
         communication = server.communication()
         if any(value is not None for value in communication.values()):
             figures.append(communication_figure(communication, dark=dark))
+        carbon = server.carbon()
+        if any(value is not None for value in carbon.values()):
+            figures.append(carbon_figure(carbon, dark=dark))
     return write_dashboard(
         figures, path, title=title, dark=dark, plotlyjs=plotlyjs
     )
