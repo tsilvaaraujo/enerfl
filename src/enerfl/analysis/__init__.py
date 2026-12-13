@@ -5,6 +5,7 @@ from .closure import (
     check_closure,
 )
 from .dashboard import (
+    closure_figure,
     phase_energy_figure,
     power_over_time_figure,
     write_dashboard,
@@ -41,5 +42,6 @@ __all__ = [
     "parse_sacct_energy",
     "phase_energy_figure",
     "power_over_time_figure",
+    "closure_figure",
     "write_dashboard",
 ]
