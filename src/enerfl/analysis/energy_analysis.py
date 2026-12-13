@@ -1,11 +1,14 @@
 import csv
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ..energy.types import Domain
 from .closure import check_closure
 from .phases import PhaseLog, attribute_by_domain
 from .timeseries import EnergyTimeSeries
+
+_META_SUFFIX = ".meta.json"
 
 _EMPTY_LOG = PhaseLog([])
 
@@ -104,6 +107,24 @@ class EnergyAnalysis:
         return cls(facts)
 
     @classmethod
+    def load(
+        cls,
+        run_dir: str,
+        *,
+        job_id: str | None = None,
+        algorithm: str | None = None,
+        domain: Domain = Domain.NODE,
+        tolerance: float = 0.10,
+    ) -> "EnergyAnalysis":
+        return cls.from_clients(
+            load_clients(run_dir),
+            job_id=job_id,
+            algorithm=algorithm,
+            domain=domain,
+            tolerance=tolerance,
+        )
+
+    @classmethod
     def read_csv(cls, path: str) -> "EnergyAnalysis":
         with open(path, newline="") as handle:
             facts = [
@@ -165,3 +186,20 @@ class EnergyAnalysis:
             host: (host_terms, closed.get(host, False))
             for host, host_terms in terms.items()
         }
+
+
+def load_clients(run_dir: str) -> list[ClientRun]:
+    clients: list[ClientRun] = []
+    for meta_path in sorted(Path(run_dir).rglob(f"*{_META_SUFFIX}")):
+        host = meta_path.name[: -len(_META_SUFFIX)]
+        host_dir = meta_path.parent
+        energy_path = host_dir / f"{host}.csv"
+        if not energy_path.exists():
+            continue
+        energy = EnergyTimeSeries.from_csv(str(energy_path))
+        events_path = host_dir / f"{host}.events.csv"
+        phases = (
+            PhaseLog.from_csv(str(events_path)) if events_path.exists() else None
+        )
+        clients.append(ClientRun(host, energy, phases=phases))
+    return clients

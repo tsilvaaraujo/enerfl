@@ -21,7 +21,7 @@ from .phases import (
     attribute_by_device,
     attribute_by_domain,
 )
-from .energy_analysis import ClientRun, EnergyAnalysis, Fact
+from .energy_analysis import ClientRun, EnergyAnalysis, Fact, load_clients
 from .timeseries import EnergyTimeSeries, SourceKey, SourceSeries
 
 __all__ = [
@@ -50,4 +50,5 @@ __all__ = [
     "ClientRun",
     "EnergyAnalysis",
     "Fact",
+    "load_clients",
 ]
