@@ -73,7 +73,7 @@ def test_builds_from_a_loaded_run_directory(tmp_path):
     assert out.read_text(encoding="utf-8").count('class="panel"') == 3
 
 
-def server_metrics(tmp_path, *, communication=True):
+def server_metrics(tmp_path, *, communication=True, carbon=False):
     profiler = Profiler(enabled=True)
     profiler.set_round(1)
     profiler.record(
@@ -84,6 +84,9 @@ def server_metrics(tmp_path, *, communication=True):
         profiler.record_global("total_bytes_sent", 3000)
         profiler.record_global("total_bytes_received", 1500)
         profiler.record_global("total_bytes", 4500)
+    if carbon:
+        profiler.record_global("total_energy_joules", 1_200_000.0)
+        profiler.record_global("total_emissions_kg", 0.0123)
     profiler.to_csv(str(tmp_path / "m.csv"))
     return ServerMetrics.from_csv(str(tmp_path / "m.csv"))
 
@@ -108,6 +111,17 @@ def test_server_without_communication_adds_only_the_stage_panel(tmp_path):
         plotlyjs=False,
     )
     assert out.read_text(encoding="utf-8").count('class="panel"') == 4
+
+
+def test_the_carbon_panel_is_added_when_present(tmp_path):
+    out = tmp_path / "dashboard.html"
+    build_dashboard(
+        analysis(tmp_path),
+        str(out),
+        server=server_metrics(tmp_path, carbon=True),
+        plotlyjs=False,
+    )
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 6
 
 
 def test_missing_plotly_raises(tmp_path, monkeypatch):
