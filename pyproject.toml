@@ -18,7 +18,8 @@ dependencies = [
 flower = ["flwr>=1.31.0,<1.45.0"]
 dataframe = ["pandas>=2.0.0"]
 nvml = ["nvidia-ml-py"]
-dev = ["enerfl[flower]", "pytest>=8.0.0", "pandas>=2.0.0"]
+viz = ["plotly>=5.0.0"]
+dev = ["enerfl[flower]", "enerfl[viz]", "pytest>=8.0.0", "pandas>=2.0.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

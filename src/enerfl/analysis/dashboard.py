@@ -1,0 +1,166 @@
+import html
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+from .phases import AttributionResult
+
+try:
+    import plotly.graph_objects as go
+except ImportError:
+    go = None
+
+_NO_PLOTLY = "the dashboard needs plotly; install enerfl[viz]"
+
+_LIGHT = (
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "#ec4647",
+)
+_DARK = (
+    "#338ced",
+    "#e76624",
+    "#00a888",
+    "#d28e05",
+    "#e24d8b",
+    "#0aac23",
+    "#9887ef",
+    "#eb6263",
+)
+_SURFACE = {"light": "#ffffff", "dark": "#191919"}
+_PLANE = {"light": "#f9f9f9", "dark": "#0b0b0b"}
+_INK = {"light": "#191919", "dark": "#efefef"}
+_INK2 = {"light": "#666666", "dark": "#9c9c9c"}
+_GRID = {"light": "#e7e7e7", "dark": "#303030"}
+
+_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>
+body {{ margin: 0; padding: 24px; background: {plane}; color: {ink};
+       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }}
+h1 {{ font-size: 20px; font-weight: 600; margin: 0 0 16px; }}
+.panel {{ background: {surface}; border-radius: 8px; padding: 8px;
+         margin-bottom: 24px; }}
+</style>
+</head>
+<body>
+<h1>{title}</h1>
+{body}
+</body>
+</html>
+"""
+
+
+def _ordered_phases(attributions: Mapping[str, AttributionResult]) -> list[str]:
+    phases: list[str] = []
+    for result in attributions.values():
+        for entry in result.phases:
+            if entry.phase not in phases:
+                phases.append(entry.phase)
+    return phases
+
+
+def _series(
+    attributions: Mapping[str, AttributionResult], clients: list[str], phase: str
+) -> tuple[list[float], list[float]]:
+    joules: list[float] = []
+    seconds: list[float] = []
+    for client in clients:
+        entry = attributions[client].phase(phase)
+        joules.append(entry.joules if entry else 0.0)
+        seconds.append(entry.duration_ns / 1e9 if entry else 0.0)
+    return joules, seconds
+
+
+def _bars(
+    attributions: Mapping[str, AttributionResult],
+) -> tuple[list[str], list[tuple[str, list[float], list[float]]]]:
+    clients = list(attributions)
+    bars = [
+        (phase, *_series(attributions, clients, phase))
+        for phase in _ordered_phases(attributions)
+    ]
+    if len(bars) > len(_LIGHT):
+        head = bars[: len(_LIGHT) - 1]
+        tail = bars[len(_LIGHT) - 1 :]
+        other_j = [sum(values) for values in zip(*(bar[1] for bar in tail))]
+        other_s = [sum(values) for values in zip(*(bar[2] for bar in tail))]
+        bars = [*head, ("other", other_j, other_s)]
+    return clients, bars
+
+
+def phase_energy_figure(
+    attributions: Mapping[str, AttributionResult],
+    *,
+    dark: bool = False,
+    title: str = "Energy by phase",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    clients, bars = _bars(attributions)
+    figure = go.Figure()
+    for index, (label, joules, seconds) in enumerate(bars):
+        figure.add_bar(
+            name=label,
+            x=clients,
+            y=joules,
+            customdata=seconds,
+            marker_color=palette[index],
+            marker_line_color=_SURFACE[mode],
+            marker_line_width=1,
+            hovertemplate=(
+                "%{x}<br>"
+                + html.escape(label)
+                + "<br>%{y:.0f} J<br>%{customdata:.1f} s<extra></extra>"
+            ),
+        )
+    figure.update_layout(
+        barmode="stack",
+        title=title,
+        legend_title_text="Phase",
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    figure.update_xaxes(title_text="Client", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(
+        title_text="Energy (J)", gridcolor=_GRID[mode], color=_INK2[mode]
+    )
+    return figure
+
+
+def write_dashboard(
+    figures: Iterable,
+    path: str,
+    *,
+    title: str = "EnerFL energy dashboard",
+    dark: bool = False,
+    plotlyjs: bool | str = True,
+) -> str:
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    blocks: list[str] = []
+    for index, figure in enumerate(figures):
+        include = plotlyjs if index == 0 else False
+        block = figure.to_html(full_html=False, include_plotlyjs=include)
+        blocks.append(f'<div class="panel">{block}</div>')
+    page = _PAGE.format(
+        title=html.escape(title),
+        body="\n".join(blocks),
+        plane=_PLANE[mode],
+        surface=_SURFACE[mode],
+        ink=_INK[mode],
+    )
+    Path(path).write_text(page, encoding="utf-8")
+    return path
