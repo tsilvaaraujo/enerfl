@@ -1,4 +1,5 @@
 import csv
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -188,6 +189,17 @@ class EnergyAnalysis:
         }
 
 
+def _reference_joules(meta_path: Path) -> float | None:
+    try:
+        meta = json.loads(meta_path.read_text())
+    except (OSError, ValueError):
+        return None
+    value = meta.get("reference_joules")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 def load_clients(run_dir: str) -> list[ClientRun]:
     clients: list[ClientRun] = []
     for meta_path in sorted(Path(run_dir).rglob(f"*{_META_SUFFIX}")):
@@ -201,5 +213,12 @@ def load_clients(run_dir: str) -> list[ClientRun]:
         phases = (
             PhaseLog.from_csv(str(events_path)) if events_path.exists() else None
         )
-        clients.append(ClientRun(host, energy, phases=phases))
+        clients.append(
+            ClientRun(
+                host,
+                energy,
+                phases=phases,
+                reference_joules=_reference_joules(meta_path),
+            )
+        )
     return clients
