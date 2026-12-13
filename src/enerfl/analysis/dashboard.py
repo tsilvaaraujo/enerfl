@@ -35,6 +35,7 @@ _DARK = (
     "#eb6263",
 )
 _DOMAIN_ORDER = (Domain.CPU, Domain.DRAM, Domain.GPU, Domain.NODE)
+_COMPONENT_DOMAINS = (Domain.CPU, Domain.DRAM, Domain.GPU)
 _TERM_ORDER = ("components", "node", "reference")
 _STATUS = {"good": "#0aac23", "critical": "#dc3c3d"}
 
@@ -200,6 +201,57 @@ def power_over_time_figure(
     )
     figure.update_xaxes(title_text="Time (s)", gridcolor=_GRID[mode], color=_INK2[mode])
     figure.update_yaxes(title_text="Power (W)", gridcolor=_GRID[mode], color=_INK2[mode])
+    return figure
+
+
+def _domain_total(ts: EnergyTimeSeries, domain: Domain) -> float:
+    span = ts.span()
+    if span is None or domain not in ts.domains():
+        return 0.0
+    return ts.domain_energy_in_window(domain, span[0], span[1])
+
+
+def domain_energy_figure(
+    series: Mapping[str, EnergyTimeSeries],
+    *,
+    domains: Iterable[Domain] = _COMPONENT_DOMAINS,
+    dark: bool = False,
+    title: str = "Energy by domain",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    clients = list(series)
+    wanted = list(domains)
+    present = [
+        domain
+        for domain in wanted
+        if any(domain in ts.domains() for ts in series.values())
+    ]
+    figure = go.Figure()
+    for domain in present:
+        figure.add_bar(
+            name=domain.value,
+            x=clients,
+            y=[_domain_total(series[client], domain) for client in clients],
+            marker_color=palette[_DOMAIN_ORDER.index(domain)],
+            marker_line_color=_SURFACE[mode],
+            marker_line_width=1,
+            hovertemplate="%{x}<br>" + domain.value + "<br>%{y:.0f} J<extra></extra>",
+        )
+    figure.update_layout(
+        barmode="stack",
+        title=title,
+        legend_title_text="Domain",
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    figure.update_xaxes(title_text="Client", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(
+        title_text="Energy (J)", gridcolor=_GRID[mode], color=_INK2[mode]
+    )
     return figure
 
 
