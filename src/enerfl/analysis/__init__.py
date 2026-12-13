@@ -6,6 +6,7 @@ from .closure import (
 )
 from .dashboard import (
     closure_figure,
+    domain_energy_figure,
     phase_energy_figure,
     power_over_time_figure,
     write_dashboard,
@@ -43,5 +44,6 @@ __all__ = [
     "phase_energy_figure",
     "power_over_time_figure",
     "closure_figure",
+    "domain_energy_figure",
     "write_dashboard",
 ]
