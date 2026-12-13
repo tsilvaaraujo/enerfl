@@ -2,16 +2,10 @@ import pytest
 
 from enerfl.analysis import closure_figure, write_dashboard
 from enerfl.analysis import dashboard as dash
-from enerfl.analysis.closure import ClosureResult, ClosureTerm
 
 
 def result(terms, closed):
-    return ClosureResult(
-        tuple(ClosureTerm(label, joules) for label, joules in terms),
-        (),
-        0.10,
-        closed,
-    )
+    return (dict(terms), closed)
 
 
 def test_one_bar_per_estimate_grouped_by_client():

@@ -3,8 +3,6 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from ..energy.types import Domain
-from .closure import ClosureResult
-from .phases import AttributionResult
 from .timeseries import EnergyTimeSeries
 
 try:
@@ -13,6 +11,10 @@ except ImportError:
     go = None
 
 _NO_PLOTLY = "the dashboard needs plotly; install enerfl[viz]"
+
+PhaseEnergy = Mapping[str, Mapping[str, tuple[float, float]]]
+DomainEnergy = Mapping[str, Mapping[str, float]]
+Closures = Mapping[str, tuple[Mapping[str, float], bool]]
 
 _LIGHT = (
     "#257de0",
@@ -35,7 +37,8 @@ _DARK = (
     "#eb6263",
 )
 _DOMAIN_ORDER = (Domain.CPU, Domain.DRAM, Domain.GPU, Domain.NODE)
-_COMPONENT_DOMAINS = (Domain.CPU, Domain.DRAM, Domain.GPU)
+_DOMAIN_VALUES = tuple(domain.value for domain in _DOMAIN_ORDER)
+_COMPONENT_VALUES = (Domain.CPU.value, Domain.DRAM.value, Domain.GPU.value)
 _TERM_ORDER = ("components", "node", "reference")
 _STATUS = {"good": "#0aac23", "critical": "#dc3c3d"}
 
@@ -67,34 +70,34 @@ h1 {{ font-size: 20px; font-weight: 600; margin: 0 0 16px; }}
 """
 
 
-def _ordered_phases(attributions: Mapping[str, AttributionResult]) -> list[str]:
+def _ordered_phases(phase_energy: PhaseEnergy) -> list[str]:
     phases: list[str] = []
-    for result in attributions.values():
-        for entry in result.phases:
-            if entry.phase not in phases:
-                phases.append(entry.phase)
+    for by_phase in phase_energy.values():
+        for phase in by_phase:
+            if phase not in phases:
+                phases.append(phase)
     return phases
 
 
 def _series(
-    attributions: Mapping[str, AttributionResult], clients: list[str], phase: str
+    phase_energy: PhaseEnergy, clients: list[str], phase: str
 ) -> tuple[list[float], list[float]]:
     joules: list[float] = []
     seconds: list[float] = []
     for client in clients:
-        entry = attributions[client].phase(phase)
-        joules.append(entry.joules if entry else 0.0)
-        seconds.append(entry.duration_ns / 1e9 if entry else 0.0)
+        entry_j, entry_s = phase_energy[client].get(phase, (0.0, 0.0))
+        joules.append(entry_j)
+        seconds.append(entry_s)
     return joules, seconds
 
 
 def _bars(
-    attributions: Mapping[str, AttributionResult],
+    phase_energy: PhaseEnergy,
 ) -> tuple[list[str], list[tuple[str, list[float], list[float]]]]:
-    clients = list(attributions)
+    clients = list(phase_energy)
     bars = [
-        (phase, *_series(attributions, clients, phase))
-        for phase in _ordered_phases(attributions)
+        (phase, *_series(phase_energy, clients, phase))
+        for phase in _ordered_phases(phase_energy)
     ]
     if len(bars) > len(_LIGHT):
         head = bars[: len(_LIGHT) - 1]
@@ -106,7 +109,7 @@ def _bars(
 
 
 def phase_energy_figure(
-    attributions: Mapping[str, AttributionResult],
+    phase_energy: PhaseEnergy,
     *,
     dark: bool = False,
     title: str = "Energy by phase",
@@ -115,7 +118,7 @@ def phase_energy_figure(
         raise ImportError(_NO_PLOTLY)
     mode = "dark" if dark else "light"
     palette = _DARK if dark else _LIGHT
-    clients, bars = _bars(attributions)
+    clients, bars = _bars(phase_energy)
     figure = go.Figure()
     for index, (label, joules, seconds) in enumerate(bars):
         figure.add_bar(
@@ -204,17 +207,16 @@ def power_over_time_figure(
     return figure
 
 
-def _domain_total(ts: EnergyTimeSeries, domain: Domain) -> float:
-    span = ts.span()
-    if span is None or domain not in ts.domains():
-        return 0.0
-    return ts.domain_energy_in_window(domain, span[0], span[1])
+def _domain_color_index(domain: str, present: list[str]) -> int:
+    if domain in _DOMAIN_VALUES:
+        return _DOMAIN_VALUES.index(domain)
+    return len(_DOMAIN_VALUES) + present.index(domain)
 
 
 def domain_energy_figure(
-    series: Mapping[str, EnergyTimeSeries],
+    totals: DomainEnergy,
     *,
-    domains: Iterable[Domain] = _COMPONENT_DOMAINS,
+    domains: Iterable[str] = _COMPONENT_VALUES,
     dark: bool = False,
     title: str = "Energy by domain",
 ):
@@ -222,23 +224,23 @@ def domain_energy_figure(
         raise ImportError(_NO_PLOTLY)
     mode = "dark" if dark else "light"
     palette = _DARK if dark else _LIGHT
-    clients = list(series)
+    clients = list(totals)
     wanted = list(domains)
     present = [
         domain
         for domain in wanted
-        if any(domain in ts.domains() for ts in series.values())
+        if any(domain in totals[client] for client in clients)
     ]
     figure = go.Figure()
     for domain in present:
         figure.add_bar(
-            name=domain.value,
+            name=domain,
             x=clients,
-            y=[_domain_total(series[client], domain) for client in clients],
-            marker_color=palette[_DOMAIN_ORDER.index(domain)],
+            y=[totals[client].get(domain, 0.0) for client in clients],
+            marker_color=palette[_domain_color_index(domain, present) % len(palette)],
             marker_line_color=_SURFACE[mode],
             marker_line_width=1,
-            hovertemplate="%{x}<br>" + domain.value + "<br>%{y:.0f} J<extra></extra>",
+            hovertemplate="%{x}<br>" + domain + "<br>%{y:.0f} J<extra></extra>",
         )
     figure.update_layout(
         barmode="stack",
@@ -255,24 +257,17 @@ def domain_energy_figure(
     return figure
 
 
-def _term_joules(result: ClosureResult, label: str) -> float | None:
-    for term in result.terms:
-        if term.label == label:
-            return term.joules
-    return None
-
-
-def _term_labels(results: Mapping[str, ClosureResult]) -> list[str]:
+def _term_labels(closures: Closures) -> list[str]:
     present: set[str] = set()
-    for result in results.values():
-        present.update(term.label for term in result.terms)
+    for terms, _closed in closures.values():
+        present.update(terms)
     known = [label for label in _TERM_ORDER if label in present]
     extra = sorted(label for label in present if label not in _TERM_ORDER)
     return known + extra
 
 
 def closure_figure(
-    results: Mapping[str, ClosureResult],
+    closures: Closures,
     *,
     dark: bool = False,
     title: str = "Closure check",
@@ -281,27 +276,27 @@ def closure_figure(
         raise ImportError(_NO_PLOTLY)
     mode = "dark" if dark else "light"
     palette = _DARK if dark else _LIGHT
-    clients = list(results)
-    labels = _term_labels(results)
+    clients = list(closures)
+    labels = _term_labels(closures)
     figure = go.Figure()
     for index, label in enumerate(labels):
         figure.add_bar(
             name=label,
             x=clients,
-            y=[_term_joules(results[client], label) for client in clients],
+            y=[closures[client][0].get(label) for client in clients],
             marker_color=palette[index],
             hovertemplate="%{x}<br>" + label + "<br>%{y:.0f} J<extra></extra>",
         )
     for client in clients:
-        result = results[client]
-        top = max((term.joules for term in result.terms), default=0.0)
+        terms, closed = closures[client]
+        top = max(terms.values(), default=0.0)
         figure.add_annotation(
             x=client,
             y=top,
             yshift=12,
-            text="✓" if result.closed else "✗",
+            text="✓" if closed else "✗",
             showarrow=False,
-            font={"color": _STATUS["good" if result.closed else "critical"]},
+            font={"color": _STATUS["good" if closed else "critical"]},
         )
     figure.update_layout(
         barmode="group",
