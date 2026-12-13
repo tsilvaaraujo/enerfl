@@ -5,6 +5,7 @@ from .closure import (
     check_closure,
 )
 from .dashboard import (
+    build_dashboard,
     closure_figure,
     domain_energy_figure,
     phase_energy_figure,
@@ -47,6 +48,7 @@ __all__ = [
     "closure_figure",
     "domain_energy_figure",
     "write_dashboard",
+    "build_dashboard",
     "ClientRun",
     "EnergyAnalysis",
     "Fact",

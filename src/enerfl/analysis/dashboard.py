@@ -1,9 +1,13 @@
 import html
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..energy.types import Domain
 from .timeseries import EnergyTimeSeries
+
+if TYPE_CHECKING:
+    from .energy_analysis import EnergyAnalysis
 
 try:
     import plotly.graph_objects as go
@@ -338,3 +342,21 @@ def write_dashboard(
     )
     Path(path).write_text(page, encoding="utf-8")
     return path
+
+
+def build_dashboard(
+    analysis: "EnergyAnalysis",
+    path: str,
+    *,
+    dark: bool = False,
+    title: str = "EnerFL energy dashboard",
+    plotlyjs: bool | str = True,
+) -> str:
+    figures = [
+        phase_energy_figure(analysis.phase_energy(), dark=dark),
+        domain_energy_figure(analysis.domain_energy(), dark=dark),
+        closure_figure(analysis.closures(), dark=dark),
+    ]
+    return write_dashboard(
+        figures, path, title=title, dark=dark, plotlyjs=plotlyjs
+    )
