@@ -14,6 +14,9 @@ dependencies = [
     "protobuf>=5.28.0",
 ]
 
+[project.scripts]
+enerfl-dashboard = "enerfl.analysis.cli:main"
+
 [project.optional-dependencies]
 flower = ["flwr>=1.31.0,<1.45.0"]
 dataframe = ["pandas>=2.0.0"]
