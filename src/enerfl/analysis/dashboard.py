@@ -3,6 +3,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from ..energy.types import Domain
+from .closure import ClosureResult
 from .phases import AttributionResult
 from .timeseries import EnergyTimeSeries
 
@@ -34,6 +35,8 @@ _DARK = (
     "#eb6263",
 )
 _DOMAIN_ORDER = (Domain.CPU, Domain.DRAM, Domain.GPU, Domain.NODE)
+_TERM_ORDER = ("components", "node", "reference")
+_STATUS = {"good": "#0aac23", "critical": "#dc3c3d"}
 
 _SURFACE = {"light": "#ffffff", "dark": "#191919"}
 _PLANE = {"light": "#f9f9f9", "dark": "#0b0b0b"}
@@ -197,6 +200,69 @@ def power_over_time_figure(
     )
     figure.update_xaxes(title_text="Time (s)", gridcolor=_GRID[mode], color=_INK2[mode])
     figure.update_yaxes(title_text="Power (W)", gridcolor=_GRID[mode], color=_INK2[mode])
+    return figure
+
+
+def _term_joules(result: ClosureResult, label: str) -> float | None:
+    for term in result.terms:
+        if term.label == label:
+            return term.joules
+    return None
+
+
+def _term_labels(results: Mapping[str, ClosureResult]) -> list[str]:
+    present: set[str] = set()
+    for result in results.values():
+        present.update(term.label for term in result.terms)
+    known = [label for label in _TERM_ORDER if label in present]
+    extra = sorted(label for label in present if label not in _TERM_ORDER)
+    return known + extra
+
+
+def closure_figure(
+    results: Mapping[str, ClosureResult],
+    *,
+    dark: bool = False,
+    title: str = "Closure check",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    clients = list(results)
+    labels = _term_labels(results)
+    figure = go.Figure()
+    for index, label in enumerate(labels):
+        figure.add_bar(
+            name=label,
+            x=clients,
+            y=[_term_joules(results[client], label) for client in clients],
+            marker_color=palette[index],
+            hovertemplate="%{x}<br>" + label + "<br>%{y:.0f} J<extra></extra>",
+        )
+    for client in clients:
+        result = results[client]
+        top = max((term.joules for term in result.terms), default=0.0)
+        figure.add_annotation(
+            x=client,
+            y=top,
+            yshift=12,
+            text="✓" if result.closed else "✗",
+            showarrow=False,
+            font={"color": _STATUS["good" if result.closed else "critical"]},
+        )
+    figure.update_layout(
+        barmode="group",
+        title=title,
+        legend_title_text="Estimate",
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    figure.update_xaxes(title_text="Client", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(
+        title_text="Energy (J)", gridcolor=_GRID[mode], color=_INK2[mode]
+    )
     return figure
 
 
