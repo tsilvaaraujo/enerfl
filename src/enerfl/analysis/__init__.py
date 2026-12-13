@@ -21,6 +21,7 @@ from .phases import (
     attribute_by_device,
     attribute_by_domain,
 )
+from .energy_analysis import ClientRun, EnergyAnalysis, Fact
 from .timeseries import EnergyTimeSeries, SourceKey, SourceSeries
 
 __all__ = [
@@ -46,4 +47,7 @@ __all__ = [
     "closure_figure",
     "domain_energy_figure",
     "write_dashboard",
+    "ClientRun",
+    "EnergyAnalysis",
+    "Fact",
 ]
