@@ -354,6 +354,50 @@ def stage_time_figure(
     return figure
 
 
+_DIRECTIONS = ("sent", "received")
+
+
+def communication_figure(
+    communication: Mapping[str, float | None],
+    *,
+    dark: bool = False,
+    title: str = "Communication",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    labels: list[str] = []
+    values: list[float] = []
+    for direction in _DIRECTIONS:
+        value = communication.get(direction)
+        if value is not None:
+            labels.append(direction)
+            values.append(value)
+    figure = go.Figure()
+    figure.add_bar(
+        x=values,
+        y=labels,
+        orientation="h",
+        marker_color=palette[0],
+        marker_line_color=_SURFACE[mode],
+        marker_line_width=1,
+        hovertemplate="%{y}<br>%{x:,.0f} bytes<extra></extra>",
+    )
+    figure.update_layout(
+        title=title,
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+        yaxis={"autorange": "reversed"},
+    )
+    figure.update_xaxes(
+        title_text="Bytes", gridcolor=_GRID[mode], color=_INK2[mode], tickformat="~s"
+    )
+    figure.update_yaxes(gridcolor=_GRID[mode], color=_INK2[mode])
+    return figure
+
+
 def write_dashboard(
     figures: Iterable,
     path: str,
