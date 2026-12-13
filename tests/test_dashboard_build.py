@@ -8,12 +8,14 @@ from enerfl.analysis import (
     EnergyAnalysis,
     EnergyTimeSeries,
     PhaseLog,
+    ServerMetrics,
     build_dashboard,
 )
 from enerfl.analysis import dashboard as dash
 from enerfl.energy import Domain, Method
 from enerfl.energy.accumulator import SourceEnergy
 from enerfl.energy.writer import TimeSeriesWriter
+from enerfl.server import Profiler
 
 SECOND = 1_000_000_000
 _ROWS = [(0, 0.0, 0.0, 0.0), (2 * SECOND, 120.0, 300.0, 440.0), (3 * SECOND, 140.0, 330.0, 500.0)]
@@ -69,6 +71,43 @@ def test_builds_from_a_loaded_run_directory(tmp_path):
     out = tmp_path / "dashboard.html"
     build_dashboard(EnergyAnalysis.load(str(run)), str(out), plotlyjs=False)
     assert out.read_text(encoding="utf-8").count('class="panel"') == 3
+
+
+def server_metrics(tmp_path, *, communication=True):
+    profiler = Profiler(enabled=True)
+    profiler.set_round(1)
+    profiler.record(
+        "communication_train",
+        {"configure_train_time": 2.0, "send_receive_train_time": 5.0},
+    )
+    if communication:
+        profiler.record_global("total_bytes_sent", 3000)
+        profiler.record_global("total_bytes_received", 1500)
+        profiler.record_global("total_bytes", 4500)
+    profiler.to_csv(str(tmp_path / "m.csv"))
+    return ServerMetrics.from_csv(str(tmp_path / "m.csv"))
+
+
+def test_server_panels_are_added_when_a_server_is_given(tmp_path):
+    out = tmp_path / "dashboard.html"
+    build_dashboard(
+        analysis(tmp_path),
+        str(out),
+        server=server_metrics(tmp_path),
+        plotlyjs=False,
+    )
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 5
+
+
+def test_server_without_communication_adds_only_the_stage_panel(tmp_path):
+    out = tmp_path / "dashboard.html"
+    build_dashboard(
+        analysis(tmp_path),
+        str(out),
+        server=server_metrics(tmp_path, communication=False),
+        plotlyjs=False,
+    )
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 4
 
 
 def test_missing_plotly_raises(tmp_path, monkeypatch):

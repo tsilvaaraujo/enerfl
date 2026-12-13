@@ -8,6 +8,7 @@ from .timeseries import EnergyTimeSeries
 
 if TYPE_CHECKING:
     from .energy_analysis import EnergyAnalysis
+    from .server_metrics import ServerMetrics
 
 try:
     import plotly.graph_objects as go
@@ -429,6 +430,7 @@ def build_dashboard(
     analysis: "EnergyAnalysis",
     path: str,
     *,
+    server: "ServerMetrics | None" = None,
     dark: bool = False,
     title: str = "EnerFL energy dashboard",
     plotlyjs: bool | str = True,
@@ -438,6 +440,13 @@ def build_dashboard(
         domain_energy_figure(analysis.domain_energy(), dark=dark),
         closure_figure(analysis.closures(), dark=dark),
     ]
+    if server is not None:
+        stages = server.stage_seconds()
+        if stages:
+            figures.append(stage_time_figure(stages, dark=dark))
+        communication = server.communication()
+        if any(value is not None for value in communication.values()):
+            figures.append(communication_figure(communication, dark=dark))
     return write_dashboard(
         figures, path, title=title, dark=dark, plotlyjs=plotlyjs
     )
