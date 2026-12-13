@@ -49,6 +49,9 @@ class SourceSeries:
             return None
         return (self._t[0], self._t[-1])
 
+    def timestamps(self) -> list[int]:
+        return list(self._t)
+
 
 class EnergyTimeSeries:
     def __init__(self, series: dict[str, SourceSeries]) -> None:
@@ -88,6 +91,12 @@ class EnergyTimeSeries:
         if not spans:
             return None
         return (min(start for start, _ in spans), max(end for _, end in spans))
+
+    def timestamps(self) -> list[int]:
+        merged: set[int] = set()
+        for source in self._series.values():
+            merged.update(source.timestamps())
+        return sorted(merged)
 
     def energy_in_window(self, device: str, start_ns: int, end_ns: int) -> float:
         return self._series[device].energy_between(start_ns, end_ns)

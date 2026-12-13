@@ -2,7 +2,9 @@ import html
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from ..energy.types import Domain
 from .phases import AttributionResult
+from .timeseries import EnergyTimeSeries
 
 try:
     import plotly.graph_objects as go
@@ -31,6 +33,8 @@ _DARK = (
     "#9887ef",
     "#eb6263",
 )
+_DOMAIN_ORDER = (Domain.CPU, Domain.DRAM, Domain.GPU, Domain.NODE)
+
 _SURFACE = {"light": "#ffffff", "dark": "#191919"}
 _PLANE = {"light": "#f9f9f9", "dark": "#0b0b0b"}
 _INK = {"light": "#191919", "dark": "#efefef"}
@@ -136,6 +140,63 @@ def phase_energy_figure(
     figure.update_yaxes(
         title_text="Energy (J)", gridcolor=_GRID[mode], color=_INK2[mode]
     )
+    return figure
+
+
+def _power_series(
+    ts: EnergyTimeSeries, domain: Domain, grid: list[int], zero_ns: int
+) -> tuple[list[float], list[float]]:
+    seconds: list[float] = []
+    watts: list[float] = []
+    for start, end in zip(grid, grid[1:]):
+        span_s = (end - start) / 1e9
+        if span_s <= 0:
+            continue
+        seconds.append((start + end) / 2e9 - zero_ns / 1e9)
+        watts.append(ts.domain_energy_in_window(domain, start, end) / span_s)
+    return seconds, watts
+
+
+def power_over_time_figure(
+    ts: EnergyTimeSeries,
+    *,
+    dark: bool = False,
+    title: str = "Power over time",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    grid = ts.timestamps()
+    zero = grid[0] if grid else 0
+    domains = ts.domains()
+    figure = go.Figure()
+    for domain in _DOMAIN_ORDER:
+        if domain not in domains:
+            continue
+        seconds, watts = _power_series(ts, domain, grid, zero)
+        figure.add_scatter(
+            name=domain.value,
+            x=seconds,
+            y=watts,
+            mode="lines",
+            line_color=palette[_DOMAIN_ORDER.index(domain)],
+            line_width=2,
+            hovertemplate=(
+                "%{x:.1f} s<br>"
+                + domain.value
+                + "<br>%{y:.0f} W<extra></extra>"
+            ),
+        )
+    figure.update_layout(
+        title=title,
+        legend_title_text="Domain",
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    figure.update_xaxes(title_text="Time (s)", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(title_text="Power (W)", gridcolor=_GRID[mode], color=_INK2[mode])
     return figure
 
 

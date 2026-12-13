@@ -135,6 +135,24 @@ def test_span_is_none_for_an_empty_series():
     assert series.span() is None
 
 
+def test_timestamps_merges_sources_without_duplicates(tmp_path):
+    path = tmp_path / "node.csv"
+    rows = [
+        (
+            0,
+            [
+                SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 0.0),
+                SourceEnergy(Domain.GPU, "gpu0", Method.POWER, 0.0),
+            ],
+        ),
+        (SECOND, [SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 50.0)]),
+        (2 * SECOND, [SourceEnergy(Domain.GPU, "gpu0", Method.POWER, 90.0)]),
+    ]
+    write_rows(path, rows)
+    ts = EnergyTimeSeries.from_csv(str(path))
+    assert ts.timestamps() == [0, SECOND, 2 * SECOND]
+
+
 def test_unknown_device_raises(tmp_path):
     path = tmp_path / "node.csv"
     write_rows(path, [(0, [SourceEnergy(Domain.CPU, "cpu0", Method.COUNTER, 0.0)])])
