@@ -10,6 +10,7 @@ from .dashboard import (
     domain_energy_figure,
     phase_energy_figure,
     power_over_time_figure,
+    stage_time_figure,
     write_dashboard,
 )
 from .job import JobEnergy, parse_sacct_energy, read_sacct_energy
@@ -51,6 +52,7 @@ __all__ = [
     "domain_energy_figure",
     "write_dashboard",
     "build_dashboard",
+    "stage_time_figure",
     "ClientRun",
     "EnergyAnalysis",
     "Fact",
