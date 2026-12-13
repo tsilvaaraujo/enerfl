@@ -317,6 +317,43 @@ def closure_figure(
     return figure
 
 
+def _stage_label(name: str) -> str:
+    return name.removesuffix("_time").replace("_", " ")
+
+
+def stage_time_figure(
+    stage_seconds: Mapping[str, float],
+    *,
+    dark: bool = False,
+    title: str = "Server time by stage",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    stages = list(stage_seconds)
+    figure = go.Figure()
+    figure.add_bar(
+        x=[stage_seconds[stage] for stage in stages],
+        y=[_stage_label(stage) for stage in stages],
+        orientation="h",
+        marker_color=palette[0],
+        marker_line_color=_SURFACE[mode],
+        marker_line_width=1,
+        hovertemplate="%{y}<br>%{x:.2f} s<extra></extra>",
+    )
+    figure.update_layout(
+        title=title,
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+        yaxis={"autorange": "reversed"},
+    )
+    figure.update_xaxes(title_text="Time (s)", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(gridcolor=_GRID[mode], color=_INK2[mode])
+    return figure
+
+
 def write_dashboard(
     figures: Iterable,
     path: str,
