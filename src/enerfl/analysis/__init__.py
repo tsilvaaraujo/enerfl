@@ -13,6 +13,7 @@ from .dashboard import (
     write_dashboard,
 )
 from .job import JobEnergy, parse_sacct_energy, read_sacct_energy
+from .server_metrics import ServerMetrics
 from .phases import (
     AttributionResult,
     PhaseEnergy,
@@ -43,6 +44,7 @@ __all__ = [
     "JobEnergy",
     "read_sacct_energy",
     "parse_sacct_energy",
+    "ServerMetrics",
     "phase_energy_figure",
     "power_over_time_figure",
     "closure_figure",
