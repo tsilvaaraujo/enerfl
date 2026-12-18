@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from time import monotonic, time_ns
 
-from .._safe import guard, guarded_seconds
+from .._safe import guard, guarded_seconds, timed
 from .accumulator import SourceEnergy
 from .lock import MachineLock
 from .meta import build_meta, peak_rss_bytes
@@ -33,14 +33,17 @@ class EnergyRecorder:
         self._path = str(out / f"{self._host}.csv")
         self._meta_path = str(out / f"{self._host}.meta.json")
         self._lock = lock
-        self._writer = TimeSeriesWriter(self._path, flush_interval_s=flush_interval_s)
-        self._sampler = Sampler(
-            self._sources,
-            interval_s=interval_s,
-            clock=clock,
-            wall_clock=wall_clock,
-            on_tick=self._on_tick,
-        )
+        with timed("energy.setup"):
+            self._writer = TimeSeriesWriter(
+                self._path, flush_interval_s=flush_interval_s
+            )
+            self._sampler = Sampler(
+                self._sources,
+                interval_s=interval_s,
+                clock=clock,
+                wall_clock=wall_clock,
+                on_tick=self._on_tick,
+            )
         self._first_wall_ns: int | None = None
         self._last_wall_ns: int | None = None
 
@@ -88,9 +91,10 @@ class EnergyRecorder:
         Path(self._meta_path).write_text(json.dumps(meta, indent=2))
 
     def start(self) -> "EnergyRecorder":
-        if self._lock is not None:
-            self._lock.acquire()
-        self._sampler.start()
+        with timed("energy.setup"):
+            if self._lock is not None:
+                self._lock.acquire()
+            self._sampler.start()
         return self
 
     def stop(self) -> "EnergyRecorder":

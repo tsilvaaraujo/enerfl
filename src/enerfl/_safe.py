@@ -27,6 +27,12 @@ def report_failure(site: str, exc: BaseException) -> None:
         )
 
 
+def _add_time(site: str, start: int) -> None:
+    elapsed = perf_counter_ns() - start
+    with _lock:
+        _time_ns[site] += elapsed
+
+
 @contextmanager
 def guard(site: str) -> Iterator[None]:
     start = perf_counter_ns()
@@ -35,9 +41,16 @@ def guard(site: str) -> Iterator[None]:
     except Exception as exc:  # noqa: BLE001
         report_failure(site, exc)
     finally:
-        elapsed = perf_counter_ns() - start
-        with _lock:
-            _time_ns[site] += elapsed
+        _add_time(site, start)
+
+
+@contextmanager
+def timed(site: str) -> Iterator[None]:
+    start = perf_counter_ns()
+    try:
+        yield
+    finally:
+        _add_time(site, start)
 
 
 def failure_count() -> int:

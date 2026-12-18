@@ -68,9 +68,26 @@ def test_build_meta_structure_and_duration():
         "writes": 1,
         "guarded_seconds": 0.0,
         "intrusion_fraction": 0.0,
+        "setup_seconds": 0.0,
         "guarded_sites": {},
     }
     assert meta["sources"][0]["device"] == "package-0"
+
+
+def test_build_meta_reports_setup_seconds_from_the_setup_site():
+    meta = build_meta(
+        host="node1",
+        interval_s=1.0,
+        first_wall_ns=0,
+        last_wall_ns=2 * ONE_S_NS,
+        ticks=2,
+        writes=1,
+        cpu_seconds=0.0,
+        peak_rss=None,
+        sources=[],
+        guarded_sites={"energy.setup": 0.3, "energy.on_tick": 0.1},
+    )
+    assert meta["self_cost"]["setup_seconds"] == 0.3
 
 
 def test_build_meta_reports_self_intrusion_from_guarded_sites():
@@ -184,4 +201,27 @@ def test_recorder_meta_times_the_final_flush(tmp_path):
 
     meta = json.loads((tmp_path / "node1.meta.json").read_text())
     assert "energy.flush" in meta["self_cost"]["guarded_sites"]
+    _safe.reset_timings()
+
+
+def test_recorder_meta_reports_setup_cost(tmp_path):
+    counter = ScriptedCounter([100.0, 150.0])
+    _safe.reset_timings()
+    rec = EnergyRecorder(
+        [counter],
+        str(tmp_path),
+        host="node1",
+        flush_interval_s=1e9,
+        clock=clock_from([0.0, 1.0]),
+        wall_clock=clock_from([10, 20]),
+    )
+    rec.sample_once()
+    rec.stop()
+
+    meta = json.loads((tmp_path / "node1.meta.json").read_text())
+    assert "energy.setup" in meta["self_cost"]["guarded_sites"]
+    assert meta["self_cost"]["setup_seconds"] >= 0.0
+    assert meta["self_cost"]["setup_seconds"] == (
+        meta["self_cost"]["guarded_sites"]["energy.setup"]
+    )
     _safe.reset_timings()
