@@ -13,15 +13,11 @@ dependencies = [
     "protobuf>=5.28.0",
 ]
 
-[project.scripts]
-enerfl-dashboard = "enerfl.analysis.cli:main"
-
 [project.optional-dependencies]
 flower = ["flwr>=1.31.0,<1.45.0"]
 dataframe = ["pandas>=2.0.0"]
 nvml = ["nvidia-ml-py"]
-viz = ["plotly>=5.0.0"]
-dev = ["enerfl[flower]", "enerfl[viz]", "pytest>=8.0.0", "pandas>=2.0.0"]
+dev = ["enerfl[flower]", "pytest>=8.0.0", "pandas>=2.0.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

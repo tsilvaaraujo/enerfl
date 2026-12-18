@@ -4,18 +4,6 @@ from .closure import (
     ClosureTerm,
     check_closure,
 )
-from .dashboard import (
-    build_dashboard,
-    carbon_figure,
-    closure_figure,
-    communication_figure,
-    domain_energy_figure,
-    phase_energy_figure,
-    power_over_time_figure,
-    self_cost_figure,
-    stage_time_figure,
-    write_dashboard,
-)
 from .emissions import emissions_kg, intensity_for
 from .job import JobEnergy, parse_sacct_energy, read_sacct_energy
 from .server_metrics import ServerMetrics
@@ -60,16 +48,6 @@ __all__ = [
     "read_sacct_energy",
     "parse_sacct_energy",
     "ServerMetrics",
-    "phase_energy_figure",
-    "power_over_time_figure",
-    "closure_figure",
-    "domain_energy_figure",
-    "write_dashboard",
-    "build_dashboard",
-    "stage_time_figure",
-    "communication_figure",
-    "carbon_figure",
-    "self_cost_figure",
     "ClientRun",
     "EnergyAnalysis",
     "Fact",
