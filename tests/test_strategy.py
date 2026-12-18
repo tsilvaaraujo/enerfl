@@ -1,9 +1,11 @@
+import csv
 import time
 
 import pytest
 from flwr.common import ArrayRecord
 
 import enerfl.strategy as st
+from enerfl.energy import PhaseLogWriter
 from enerfl.server import Profiler
 from enerfl.strategy import (
     _ProfiledStrategy,
@@ -290,6 +292,74 @@ def test_evaluate_client_metrics_do_not_overwrite_train_client_metrics(
     assert row["loss_train"] == 0.1
     assert row["accuracy_evaluate"] == 0.9
     assert "client_energy_joules" not in row
+
+
+def test_phase_marks_isolate_the_aggregation_windows(monkeypatch, tmp_path):
+    p = Profiler(algorithm_name="T")
+    writer = PhaseLogWriter(str(tmp_path / "server.events.csv"))
+    strat = _ProfiledStrategy(_FakeInner(), p, phase_log=writer)
+
+    sr = _SendReceiveResult(
+        replies=[_Reply(6.0), _Reply(8.0)],
+        elapsed=10.0,
+        tx_delta=100,
+        rx_delta=200,
+        observed=True,
+    )
+    monkeypatch.setattr(
+        st, "_measure_send_receive_with_network_counters", lambda **_k: sr
+    )
+
+    p.set_round(1)
+    phase_args = dict(
+        grid=None,
+        current_round=1,
+        arrays=None,
+        timeout=1.0,
+        _t=time.perf_counter,
+        _rec=p.record,
+        result=_FakeResult(),
+    )
+    strat._profile_train_phase(train_config=None, **phase_args)
+    strat._profile_evaluate_phase(evaluate_config=None, **phase_args)
+    writer.close()
+
+    with open(tmp_path / "server.events.csv", newline="") as handle:
+        rows = list(csv.reader(handle))
+    assert rows[0] == ["timestamp_ns", "phase"]
+    phases = [row[1] for row in rows[1:]]
+    assert phases == [
+        "wait",
+        "aggregate_train",
+        "wait",
+        "aggregate_evaluate",
+        "wait",
+    ]
+    stamps = [int(row[0]) for row in rows[1:]]
+    assert stamps == sorted(stamps)
+
+
+def test_phase_marks_are_absent_without_a_phase_log(monkeypatch):
+    p = Profiler(algorithm_name="T")
+    strat = _ProfiledStrategy(_FakeInner(), p)
+    sr = _SendReceiveResult(
+        replies=[_Reply(6.0)], elapsed=1.0, tx_delta=0, rx_delta=0, observed=False
+    )
+    monkeypatch.setattr(
+        st, "_measure_send_receive_with_network_counters", lambda **_k: sr
+    )
+
+    p.set_round(1)
+    strat._profile_train_phase(
+        grid=None,
+        current_round=1,
+        arrays=None,
+        train_config=None,
+        timeout=1.0,
+        _t=time.perf_counter,
+        _rec=p.record,
+        result=_FakeResult(),
+    )
 
 
 class _GridReplyingOnce:
