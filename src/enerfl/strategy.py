@@ -15,7 +15,7 @@ try:
 except ImportError:
     _flwr_send_and_receive = None
 
-from ._safe import failure_summary, guard
+from ._safe import failure_summary, guard, guarded_seconds_total
 from .network import read_network_counters
 from .server import Profiler
 
@@ -57,6 +57,7 @@ class _ProfiledStrategy(Strategy):
         self._strategy = strategy
         self._profiler = profiler
         self._phase_log = phase_log
+        self._guard_baseline = guarded_seconds_total()
 
     def _mark(self, phase: str) -> None:
         if self._phase_log is None:
@@ -109,6 +110,7 @@ class _ProfiledStrategy(Strategy):
         )
         result = Result(arrays=initial_arrays)
         t_total_start = _t()
+        self._guard_baseline = guarded_seconds_total()
 
         if evaluate_fn:
             p.set_round(0)
@@ -340,6 +342,14 @@ class _ProfiledStrategy(Strategy):
 
         for name, value in failure_summary().items():
             p.record_global(name, value)
+
+        self_time = guarded_seconds_total() - self._guard_baseline
+        p.record_global("profiler_self_time", self_time)
+        p.record_global(
+            "profiler_intrusion_fraction",
+            self_time / total_time if total_time > 0 else 0.0,
+        )
+
         p.rewrite_csv_from_metrics()
         p.write_metadata(finished=True)
 

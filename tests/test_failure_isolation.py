@@ -170,6 +170,15 @@ def test_clean_run_reports_zero_failures(monkeypatch):
     assert p.get_metrics().global_metrics["profiler_failure_sites"] == ""
 
 
+def test_run_records_server_self_cost_globals(monkeypatch):
+    monkeypatch.setattr(st, "read_network_counters", lambda _i=None: None)
+    p = Profiler()
+    _run(p, _Grid([_Reply(1.0)]))
+    g = p.get_metrics().global_metrics
+    assert g["profiler_self_time"] >= 0.0
+    assert 0.0 <= g["profiler_intrusion_fraction"] <= 1.0
+
+
 def test_run_completes_when_profiling_code_fails(monkeypatch):
     monkeypatch.setattr(st, "read_network_counters", lambda _i=None: None)
 
