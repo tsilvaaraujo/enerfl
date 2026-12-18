@@ -1,4 +1,10 @@
-from enerfl.analysis import ClientRun, EnergyAnalysis, EnergyTimeSeries, PhaseLog
+from enerfl.analysis import (
+    ClientRun,
+    EnergyAnalysis,
+    EnergyTimeSeries,
+    PhaseLog,
+    emissions_kg,
+)
 from enerfl.energy import Domain, Method
 from enerfl.energy.accumulator import SourceEnergy
 from enerfl.energy.writer import TimeSeriesWriter
@@ -40,6 +46,20 @@ def test_from_clients_emits_closure_facts(tmp_path):
     terms, closed = summary.closures()["nid0"]
     assert terms == {"node": 230.0, "reference": 235.0}
     assert closed is True
+
+
+def test_from_clients_emits_emissions_when_intensity_given(tmp_path):
+    summary = EnergyAnalysis.from_clients(
+        sample_clients(tmp_path),
+        job_id="6987",
+        carbon_intensity_gco2_per_kwh=400.0,
+    )
+    assert summary.emissions()["nid0"] == emissions_kg(230.0, 400.0)
+
+
+def test_from_clients_omits_emissions_without_intensity(tmp_path):
+    summary = EnergyAnalysis.from_clients(sample_clients(tmp_path), job_id="6987")
+    assert summary.emissions() == {}
 
 
 def test_run_id_falls_back_from_job_id_to_algorithm(tmp_path):
