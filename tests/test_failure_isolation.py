@@ -4,7 +4,6 @@ import sys
 import pytest
 from flwr.common import ArrayRecord
 
-import enerfl.client as client_mod
 import enerfl.server as server_mod
 import enerfl.strategy as st
 from enerfl import _safe
@@ -120,67 +119,6 @@ def test_measure_still_propagates_errors_from_the_measured_block():
         with p.measure("phase"):
             raise RuntimeError("experiment")
     assert _safe.failure_count() == 0
-
-
-def test_profiler_survives_carbon_init_failure(monkeypatch):
-    def fail(**_kw):
-        raise RuntimeError("no network for geolocation")
-
-    monkeypatch.setattr(server_mod, "get_global_tracker", fail)
-    p = Profiler(enable_carbon=True)
-    p.start_carbon().stop_carbon()
-    assert _safe.failure_sites() == {"carbon.init": 1}
-
-
-def test_profiler_survives_carbon_runtime_failures(monkeypatch):
-    class Tracker:
-        def start(self):
-            raise RuntimeError("start")
-
-        def stop(self):
-            raise RuntimeError("stop")
-
-        def snapshot(self):
-            raise RuntimeError("snapshot")
-
-    monkeypatch.setattr(server_mod, "get_global_tracker", lambda **_kw: Tracker())
-    p = Profiler(enable_carbon=True)
-    p.start_carbon().stop_carbon()
-    assert _safe.failure_sites() == {
-        "carbon.start": 1,
-        "carbon.stop": 1,
-        "carbon.snapshot": 1,
-    }
-
-
-def test_client_profiler_survives_carbon_init_failure(monkeypatch):
-    def fail(**_kw):
-        raise RuntimeError("codecarbon broken")
-
-    monkeypatch.setattr(client_mod, "get_global_tracker", fail)
-    cp = ClientProfiler(enable_carbon=True)
-    with cp.stage("local_training"):
-        pass
-    record = cp.to_metric_record()
-    assert "local_training_time" in record
-    assert record["client_total_time"] >= 0
-
-
-def test_client_profiler_survives_carbon_read_failure(monkeypatch):
-    class Tracker:
-        def read(self):
-            if getattr(self, "armed", False):
-                raise RuntimeError("read")
-            self.armed = True
-            return {}
-
-    monkeypatch.setattr(client_mod, "get_global_tracker", lambda **_kw: Tracker())
-    cp = ClientProfiler(enable_carbon=True)
-    with cp.stage("local_training"):
-        pass
-    record = cp.to_metric_record()
-    assert "local_training_time" in record
-    assert _safe.failure_sites() == {"client.carbon.read": 1}
 
 
 def test_csv_open_oserror_degrades(monkeypatch, tmp_path):

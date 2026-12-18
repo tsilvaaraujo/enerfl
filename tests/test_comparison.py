@@ -4,7 +4,7 @@ import pytest
 
 
 def _make(name, times, accs):
-    p = Profiler(algorithm_name=name, enable_carbon=False)
+    p = Profiler(algorithm_name=name)
     for i, (t, a) in enumerate(zip(times, accs), start=1):
         p.set_round(i)
         p.record("round_total", {"round_total_time": t})

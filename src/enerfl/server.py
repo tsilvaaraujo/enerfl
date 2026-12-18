@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any, Generator
 
 from ._safe import guard, report_failure
-from .carbon import CarbonTracker, get_global_tracker
 from .collectors import (
     CompressionCollector,
     MessageCountCollector,
@@ -37,8 +36,6 @@ class Profiler:
         enable_weights_count: bool = False,
         enable_payload_size: bool = True,
         enable_compression: bool = False,
-        enable_carbon: bool = False,
-        carbon_tracker_kwargs: dict[str, Any] | None = None,
         stream_csv_path: str | None = None,
         network_interface: str | None = None,
         algorithm_name: str = "",
@@ -59,7 +56,6 @@ class Profiler:
         self._cumulative_bytes_received: int = 0
         self._csv_writer: MetricsCSVWriter | None = None
         self._network_interface = network_interface
-        self._carbon_tracker: CarbonTracker | None = None
 
         if not enabled:
             return
@@ -80,14 +76,6 @@ class Profiler:
             if enabled_flag:
                 self._collectors.append(cls())
 
-        if enable_carbon:
-            try:
-                self._carbon_tracker = get_global_tracker(
-                    **(carbon_tracker_kwargs or {})
-                )
-            except Exception as exc:  # noqa: BLE001
-                report_failure("carbon.init", exc)
-                self._carbon_tracker = None
         if stream_csv_path:
             self.enable_csv_stream(stream_csv_path)
 
@@ -97,28 +85,11 @@ class Profiler:
             self._metadata_path = default_metadata_path(stream_csv_path)
         self._configuration: dict[str, Any] = {
             "collectors": [_collector_name(c) for c in self._collectors],
-            "enable_carbon": enable_carbon,
-            "carbon_tracker_kwargs": dict(carbon_tracker_kwargs or {}),
             "network_interface": network_interface,
             "stream_csv_path": stream_csv_path,
             "initial_round": round_num,
         }
         self.write_metadata()
-
-    def start_carbon(self) -> "Profiler":
-        if self._carbon_tracker is not None:
-            with guard("carbon.start"):
-                self._carbon_tracker.start()
-        return self
-
-    def stop_carbon(self) -> "Profiler":
-        if self._carbon_tracker is not None:
-            with guard("carbon.stop"):
-                self._carbon_tracker.stop()
-            with guard("carbon.snapshot"):
-                for name, value in self._carbon_tracker.snapshot().items():
-                    self._metrics.record_global(name, value)
-        return self
 
     def add_collector(self, collector: MetricsCollector) -> "Profiler":
         self._collectors.append(collector)
@@ -322,9 +293,6 @@ class Profiler:
         self._cumulative_bytes_received = 0
         if self._csv_writer is not None:
             self._csv_writer.reset()
-        if self._carbon_tracker is not None:
-            self._carbon_tracker.stop()
-            self._carbon_tracker = None
 
     def _build_round_row(self, round_num: int) -> dict[str, Any]:
         row: dict[str, Any] = {

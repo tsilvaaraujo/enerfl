@@ -2,8 +2,7 @@ import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Generator
 
-from ._safe import guard, report_failure
-from .carbon import CarbonTracker, get_global_tracker
+from ._safe import guard
 from .csv_writer import MetricsCSVWriter
 
 if TYPE_CHECKING:
@@ -18,21 +17,12 @@ FL_CLIENT_STAGES = (
     "send_update",
 )
 
-_CLIENT_CARBON_RENAME = {
-    "total_energy_joules": "client_energy_joules",
-    "total_emissions_kg": "client_emissions_kg",
-    "total_carbon_duration": "client_carbon_duration",
-}
-
-
 class ClientProfiler:
     def __init__(
         self,
-        enable_carbon: bool = False,
         algorithm_name: str = "",
         enabled: bool = True,
         phase_log: "PhaseLogWriter | None" = None,
-        **carbon_kwargs: Any,
     ) -> None:
         self._enabled = enabled
         self._timings: dict[str, float] = {}
@@ -40,17 +30,6 @@ class ClientProfiler:
         self._extras: dict[str, dict[str, Any]] = {}
         self._algorithm_name = algorithm_name
         self._phase_log = phase_log if enabled else None
-        self._carbon_tracker: CarbonTracker | None = None
-        self._carbon_snapshot: dict[str, float] = {}
-        self._carbon_baseline: dict[str, float] = {}
-        if enabled and enable_carbon:
-            try:
-                self._carbon_tracker = get_global_tracker(**carbon_kwargs)
-                self._carbon_baseline = self._carbon_tracker.read()
-            except Exception as exc:  # noqa: BLE001
-                report_failure("client.carbon.init", exc)
-                self._carbon_tracker = None
-                self._carbon_baseline = {}
 
     @contextmanager
     def stage(
@@ -99,24 +78,6 @@ class ClientProfiler:
     def get_total_time(self) -> float:
         return sum(self._timings.values())
 
-    def stop_carbon(self) -> dict[str, float]:
-        if self._carbon_tracker is None:
-            return {}
-        if not self._carbon_snapshot:
-            with guard("client.carbon.read"):
-                end = self._carbon_tracker.read()
-                self._carbon_snapshot = {
-                    key: max(
-                        0.0, end.get(key, 0.0) - self._carbon_baseline.get(key, 0.0)
-                    )
-                    for key in (
-                        "total_energy_joules",
-                        "total_emissions_kg",
-                        "total_carbon_duration",
-                    )
-                }
-        return self._carbon_snapshot
-
     def to_metric_record(self) -> dict[str, float]:
         if not self._enabled:
             return {}
@@ -124,8 +85,6 @@ class ClientProfiler:
         for stage_name, timing in self._timings.items():
             out[f"{stage_name}_time"] = timing
         out["client_total_time"] = self.get_total_time()
-        for key, value in self.stop_carbon().items():
-            out[_CLIENT_CARBON_RENAME.get(key, key)] = float(value)
         return out
 
     def to_csv(self, path: str) -> None:

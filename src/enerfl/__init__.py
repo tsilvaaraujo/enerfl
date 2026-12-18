@@ -1,4 +1,3 @@
-from .carbon import CarbonTracker
 from .client import ClientProfiler, FL_CLIENT_STAGES
 from .collectors import (
     CompressionCollector,
@@ -40,7 +39,6 @@ __all__ = [
     "WeightCountCollector",
     "PayloadSizeCollector",
     "CompressionCollector",
-    "CarbonTracker",
     "FL_CLIENT_STAGES",
     "profiled",
     "compare_runs",

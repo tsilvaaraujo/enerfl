@@ -52,7 +52,6 @@ def test_metadata_file_sits_next_to_the_csv_and_is_written_at_start(tmp_path):
         run_id="abc",
         algorithm_name="FedAvg",
         network_interface="eth0",
-        carbon_tracker_kwargs=None,
         stream_csv_path=str(tmp_path / "out" / "run.csv"),
     )
     path = tmp_path / "out" / "run.meta.json"
@@ -64,7 +63,7 @@ def test_metadata_file_sits_next_to_the_csv_and_is_written_at_start(tmp_path):
     assert data["algorithm_name"] == "FedAvg"
     assert data["started_at_utc"] and data["finished_at_utc"] is None
     assert data["python"]["version"]
-    assert set(data["packages"]) == {"enerfl", "flwr", "codecarbon", "protobuf"}
+    assert set(data["packages"]) == {"enerfl", "flwr", "protobuf"}
     assert data["machine"]["hostname"] and data["machine"]["cpu_count"]
     assert data["configuration"]["network_interface"] == "eth0"
     assert "timing" in data["configuration"]["collectors"]
