@@ -1,5 +1,5 @@
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from .types import EnergySource
 
@@ -34,11 +34,15 @@ def build_meta(
     cpu_seconds: float,
     peak_rss: int | None,
     sources: Sequence[EnergySource],
+    guarded_sites: Mapping[str, float] | None = None,
 ) -> dict:
     if first_wall_ns is not None and last_wall_ns is not None:
         duration_s = (last_wall_ns - first_wall_ns) / 1e9
     else:
         duration_s = 0.0
+    sites = dict(guarded_sites or {})
+    guarded_seconds = sum(sites.values())
+    intrusion_fraction = guarded_seconds / duration_s if duration_s > 0 else 0.0
     return {
         "host": host,
         "interval_s": interval_s,
@@ -51,5 +55,8 @@ def build_meta(
             "peak_rss_bytes": peak_rss,
             "ticks": ticks,
             "writes": writes,
+            "guarded_seconds": guarded_seconds,
+            "intrusion_fraction": intrusion_fraction,
+            "guarded_sites": {site: sites[site] for site in sorted(sites)},
         },
     }

@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from time import monotonic, time_ns
 
+from .._safe import guarded_seconds
 from .accumulator import SourceEnergy
 from .lock import MachineLock
 from .meta import build_meta, peak_rss_bytes
@@ -81,6 +82,7 @@ class EnergyRecorder:
             cpu_seconds=self._sampler.cpu_seconds,
             peak_rss=peak_rss_bytes(),
             sources=self._sources,
+            guarded_sites=guarded_seconds(),
         )
         Path(self._meta_path).parent.mkdir(parents=True, exist_ok=True)
         Path(self._meta_path).write_text(json.dumps(meta, indent=2))
