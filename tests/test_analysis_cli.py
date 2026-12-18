@@ -56,6 +56,22 @@ def test_builds_a_dashboard_from_a_run_directory(tmp_path):
     assert out.read_text(encoding="utf-8").count('class="panel"') == 5
 
 
+def test_a_region_adds_the_carbon_panel(tmp_path):
+    run = make_run(tmp_path)
+    out = tmp_path / "dashboard.html"
+    code = main([str(run), "-o", str(out), "--region", "USA-TVA"])
+    assert code == 0
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 6
+
+
+def test_an_explicit_carbon_intensity_adds_the_carbon_panel(tmp_path):
+    run = make_run(tmp_path)
+    out = tmp_path / "dashboard.html"
+    code = main([str(run), "-o", str(out), "--carbon-intensity", "350"])
+    assert code == 0
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 6
+
+
 def test_without_a_metrics_csv_builds_only_the_energy_panels(tmp_path):
     run = make_run(tmp_path, metrics=False)
     out = tmp_path / "dashboard.html"
