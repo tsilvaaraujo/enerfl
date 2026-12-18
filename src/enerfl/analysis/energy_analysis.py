@@ -233,7 +233,10 @@ def load_clients(run_dir: str) -> list[ClientRun]:
         energy_path = host_dir / f"{host}.csv"
         if not energy_path.exists():
             continue
-        energy = EnergyTimeSeries.from_csv(str(energy_path))
+        try:
+            energy = EnergyTimeSeries.from_csv(str(energy_path))
+        except (KeyError, ValueError):
+            continue
         events_path = host_dir / f"{host}.events.csv"
         phases = (
             PhaseLog.from_csv(str(events_path)) if events_path.exists() else None
