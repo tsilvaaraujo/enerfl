@@ -399,6 +399,57 @@ def communication_figure(
     return figure
 
 
+def _self_cost_sites(by_host: Mapping[str, Mapping[str, float]]) -> list[str]:
+    sites: list[str] = []
+    for host_sites in by_host.values():
+        for site in host_sites:
+            if site not in sites:
+                sites.append(site)
+    return sites
+
+
+def self_cost_figure(
+    self_cost_sites: Mapping[str, Mapping[str, float]],
+    *,
+    dark: bool = False,
+    title: str = "Profiler self-cost by site",
+):
+    if go is None:
+        raise ImportError(_NO_PLOTLY)
+    mode = "dark" if dark else "light"
+    palette = _DARK if dark else _LIGHT
+    hosts = list(self_cost_sites)
+    sites = _self_cost_sites(self_cost_sites)
+    figure = go.Figure()
+    for index, site in enumerate(sites):
+        figure.add_bar(
+            name=site,
+            x=hosts,
+            y=[self_cost_sites[host].get(site, 0.0) for host in hosts],
+            marker_color=palette[index % len(palette)],
+            marker_line_color=_SURFACE[mode],
+            marker_line_width=1,
+            hovertemplate=(
+                "%{x}<br>"
+                + html.escape(site)
+                + "<br>%{y:.4f} s<extra></extra>"
+            ),
+        )
+    figure.update_layout(
+        barmode="stack",
+        title=title,
+        legend_title_text="Site",
+        paper_bgcolor=_PLANE[mode],
+        plot_bgcolor=_SURFACE[mode],
+        font_color=_INK[mode],
+    )
+    figure.update_xaxes(title_text="Host", gridcolor=_GRID[mode], color=_INK2[mode])
+    figure.update_yaxes(
+        title_text="Self-cost (s)", gridcolor=_GRID[mode], color=_INK2[mode]
+    )
+    return figure
+
+
 _CARBON_TILES = (
     ("energy_joules", "Energy", " J", ".3s"),
     ("emissions_kg", "Emissions", " kg CO2e", ".4g"),
@@ -492,6 +543,9 @@ def build_dashboard(
         communication = server.communication()
         if any(value is not None for value in communication.values()):
             figures.append(communication_figure(communication, dark=dark))
+    self_cost_sites = analysis.self_cost_sites()
+    if self_cost_sites:
+        figures.append(self_cost_figure(self_cost_sites, dark=dark))
     emissions = analysis.emissions()
     if emissions:
         node_energy = sum(
