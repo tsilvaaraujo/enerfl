@@ -431,7 +431,9 @@ def _measure_send_receive_with_network_counters(
     timeout: float,
     iface: str | None,
 ) -> _SendReceiveResult:
-    before = read_network_counters(iface)
+    before = None
+    with guard("network.read"):
+        before = read_network_counters(iface)
     t0 = time.perf_counter()
     if _flwr_send_and_receive is not None:
         replies = list(
@@ -440,7 +442,9 @@ def _measure_send_receive_with_network_counters(
     else:
         replies = list(grid.send_and_receive(messages=messages, timeout=timeout))
     elapsed = time.perf_counter() - t0
-    after = read_network_counters(iface)
+    after = None
+    with guard("network.read"):
+        after = read_network_counters(iface)
 
     if before is None or after is None:
         return _SendReceiveResult(replies, elapsed, 0, 0, False)

@@ -83,9 +83,8 @@ class ClientProfiler:
         return guarded_seconds_total() - self._guard_baseline
 
     def intrusion_fraction(self) -> float:
-        self_time = self.self_cost_seconds()
-        denom = self.get_total_time() + self_time
-        return self_time / denom if denom > 0 else 0.0
+        workload = self.get_total_time()
+        return self.self_cost_seconds() / workload if workload > 0 else 0.0
 
     def to_metric_record(self) -> dict[str, float]:
         if not self._enabled:

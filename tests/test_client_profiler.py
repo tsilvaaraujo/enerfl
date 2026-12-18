@@ -138,6 +138,19 @@ def test_self_cost_excludes_activity_before_the_profiler_existed(tmp_path):
     assert fresh.self_cost_seconds() < busy.self_cost_seconds()
 
 
+def test_intrusion_fraction_is_self_time_over_workload(monkeypatch):
+    cp = ClientProfiler()
+    cp._timings["local_training"] = 2.0
+    monkeypatch.setattr(cp, "self_cost_seconds", lambda: 0.5)
+    assert cp.intrusion_fraction() == 0.25
+
+
+def test_intrusion_fraction_is_zero_without_workload(monkeypatch):
+    cp = ClientProfiler()
+    monkeypatch.setattr(cp, "self_cost_seconds", lambda: 0.5)
+    assert cp.intrusion_fraction() == 0.0
+
+
 def test_profiler_self_time_is_not_restored_as_a_stage():
     record = {
         "local_training_time": 2.0,
