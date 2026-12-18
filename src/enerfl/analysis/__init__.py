@@ -15,6 +15,7 @@ from .dashboard import (
     stage_time_figure,
     write_dashboard,
 )
+from .emissions import emissions_kg, intensity_for
 from .job import JobEnergy, parse_sacct_energy, read_sacct_energy
 from .server_metrics import ServerMetrics
 from .phases import (
@@ -44,6 +45,8 @@ __all__ = [
     "AttributionResult",
     "attribute_by_device",
     "attribute_by_domain",
+    "emissions_kg",
+    "intensity_for",
     "JobEnergy",
     "read_sacct_energy",
     "parse_sacct_energy",

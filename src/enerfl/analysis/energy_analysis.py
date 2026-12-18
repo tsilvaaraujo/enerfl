@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..energy.types import Domain
 from .closure import check_closure
+from .emissions import emissions_kg
 from .phases import PhaseLog, attribute_by_domain
 from .timeseries import EnergyTimeSeries
 
@@ -21,6 +22,7 @@ PHASE_UNATTRIBUTED = "phase_unattributed_j"
 DOMAIN_ENERGY = "domain_energy_j"
 CLOSURE_ENERGY = "closure_j"
 CLOSURE_CLOSED = "closure_closed"
+EMISSIONS = "emissions_kg"
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,7 @@ class EnergyAnalysis:
         algorithm: str | None = None,
         domain: Domain = Domain.NODE,
         tolerance: float = 0.10,
+        carbon_intensity_gco2_per_kwh: float | None = None,
     ) -> "EnergyAnalysis":
         run_id = job_id or algorithm or "run"
         facts: list[Fact] = []
@@ -63,6 +66,19 @@ class EnergyAnalysis:
             attribution = attribute_by_domain(
                 client.energy, client.phases or _EMPTY_LOG, domain
             )
+            if carbon_intensity_gco2_per_kwh is not None:
+                facts.append(
+                    Fact(
+                        run_id,
+                        host,
+                        EMISSIONS,
+                        "",
+                        emissions_kg(
+                            attribution.total_joules,
+                            carbon_intensity_gco2_per_kwh,
+                        ),
+                    )
+                )
             for entry in attribution.phases:
                 facts.append(Fact(run_id, host, PHASE_ENERGY, entry.phase, entry.joules))
                 facts.append(
@@ -116,6 +132,7 @@ class EnergyAnalysis:
         algorithm: str | None = None,
         domain: Domain = Domain.NODE,
         tolerance: float = 0.10,
+        carbon_intensity_gco2_per_kwh: float | None = None,
     ) -> "EnergyAnalysis":
         return cls.from_clients(
             load_clients(run_dir),
@@ -123,6 +140,7 @@ class EnergyAnalysis:
             algorithm=algorithm,
             domain=domain,
             tolerance=tolerance,
+            carbon_intensity_gco2_per_kwh=carbon_intensity_gco2_per_kwh,
         )
 
     @classmethod
@@ -166,6 +184,13 @@ class EnergyAnalysis:
                 for phase, value in phases.items()
             }
             for host, phases in joules.items()
+        }
+
+    def emissions(self) -> dict[str, float]:
+        return {
+            fact.host: fact.value
+            for fact in self._facts
+            if fact.kind == EMISSIONS
         }
 
     def domain_energy(self) -> dict[str, dict[str, float]]:
