@@ -43,6 +43,7 @@ def build_meta(
     sites = dict(guarded_sites or {})
     guarded_seconds = sum(sites.values())
     intrusion_fraction = guarded_seconds / duration_s if duration_s > 0 else 0.0
+    setup_seconds = sites.get("energy.setup", 0.0)
     return {
         "host": host,
         "interval_s": interval_s,
@@ -57,6 +58,7 @@ def build_meta(
             "writes": writes,
             "guarded_seconds": guarded_seconds,
             "intrusion_fraction": intrusion_fraction,
+            "setup_seconds": setup_seconds,
             "guarded_sites": {site: sites[site] for site in sorted(sites)},
         },
     }
