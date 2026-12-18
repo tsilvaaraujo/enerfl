@@ -16,7 +16,7 @@ from .scheduler import scheduler_info
 
 SCHEMA_VERSION = 1
 
-_TRACKED_PACKAGES = ("enerfl", "flwr", "codecarbon", "protobuf")
+_TRACKED_PACKAGES = ("enerfl", "flwr", "protobuf")
 _GIT_TIMEOUT_SECONDS = 5
 
 

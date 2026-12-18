@@ -93,7 +93,6 @@ class _ProfiledStrategy(Strategy):
             ConfigRecord() if evaluate_config is None else evaluate_config
         )
         result = Result(arrays=initial_arrays)
-        p.start_carbon()
         t_total_start = _t()
 
         if evaluate_fn:
@@ -295,11 +294,6 @@ class _ProfiledStrategy(Strategy):
 
         _rec(f"communication_{phase}", comm)
 
-        with guard(f"client_carbon_{phase}.totals"):
-            carbon_totals = _client_carbon_totals(replies, phase)
-            if carbon_totals:
-                _rec(f"client_carbon_{phase}", carbon_totals)
-
         return _Exchange(
             replies, payload_sent, payload_received, client_computation
         )
@@ -324,7 +318,6 @@ class _ProfiledStrategy(Strategy):
             "total_bytes", p.cumulative_bytes_sent + p.cumulative_bytes_received
         )
 
-        p.stop_carbon()
         for name, value in failure_summary().items():
             p.record_global(name, value)
         p.rewrite_csv_from_metrics()
@@ -377,17 +370,6 @@ def _client_metric_values(replies: list[Message], key: str) -> list[float]:
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             values.append(float(value))
     return values
-
-
-def _client_carbon_totals(replies: list[Message], phase: str) -> dict[str, float]:
-    totals: dict[str, float] = {}
-    for key in ("client_energy_joules", "client_emissions_kg"):
-        values = _client_metric_values(replies, key)
-        if values:
-            totals[f"{key}_sum_{phase}"] = sum(values)
-            totals[f"{key}_max_{phase}"] = max(values)
-            totals[f"{key}_min_{phase}"] = min(values)
-    return totals
 
 
 def _scalar_metrics(metrics: Any) -> dict[str, Any]:
