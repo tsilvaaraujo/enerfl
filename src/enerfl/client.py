@@ -2,7 +2,7 @@ import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Generator
 
-from ._safe import guard
+from ._safe import guard, guarded_seconds_total
 from .csv_writer import MetricsCSVWriter
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ class ClientProfiler:
         self._extras: dict[str, dict[str, Any]] = {}
         self._algorithm_name = algorithm_name
         self._phase_log = phase_log if enabled else None
+        self._guard_baseline = guarded_seconds_total()
 
     @contextmanager
     def stage(
@@ -78,6 +79,14 @@ class ClientProfiler:
     def get_total_time(self) -> float:
         return sum(self._timings.values())
 
+    def self_cost_seconds(self) -> float:
+        return guarded_seconds_total() - self._guard_baseline
+
+    def intrusion_fraction(self) -> float:
+        self_time = self.self_cost_seconds()
+        denom = self.get_total_time() + self_time
+        return self_time / denom if denom > 0 else 0.0
+
     def to_metric_record(self) -> dict[str, float]:
         if not self._enabled:
             return {}
@@ -85,6 +94,8 @@ class ClientProfiler:
         for stage_name, timing in self._timings.items():
             out[f"{stage_name}_time"] = timing
         out["client_total_time"] = self.get_total_time()
+        out["profiler_self_time"] = self.self_cost_seconds()
+        out["profiler_intrusion_fraction"] = self.intrusion_fraction()
         return out
 
     def to_csv(self, path: str) -> None:
@@ -100,7 +111,7 @@ class ClientProfiler:
         for key, value in metrics.items():
             if key.endswith("_time") and isinstance(value, (int, float)):
                 stage = key.removesuffix("_time")
-                if stage != "client_total":
+                if stage not in ("client_total", "profiler_self"):
                     cp._timings[stage] = float(value)
         return cp
 
@@ -125,6 +136,11 @@ class ClientProfiler:
         for stage_name in self._timings:
             if stage_name not in FL_CLIENT_STAGES:
                 self._print_stage(stage_name)
+        self_time = self.self_cost_seconds()
+        print(
+            f"  profiler self-cost: {self_time:.4f}s "
+            f"({self.intrusion_fraction() * 100:.2f}% intrusion)"
+        )
         print("-" * 50)
 
     def _print_stage(self, stage_name: str) -> None:

@@ -101,6 +101,54 @@ def test_phase_log_failure_is_isolated_from_training():
     assert failure_sites().get("client.phase.mark") >= 1
 
 
+def test_to_metric_record_reports_self_cost():
+    cp = ClientProfiler()
+    with cp.stage("local_training"):
+        time.sleep(0.01)
+    record = cp.to_metric_record()
+    assert "profiler_self_time" in record
+    assert "profiler_intrusion_fraction" in record
+    assert record["profiler_self_time"] >= 0.0
+    assert 0.0 <= record["profiler_intrusion_fraction"] < 1.0
+
+
+def test_self_cost_counts_this_profilers_guarded_marking(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([1, 2, 3]))
+    marking = ClientProfiler(phase_log=writer)
+    with marking.stage("local_training"):
+        pass
+    with marking.stage("local_evaluation"):
+        pass
+    assert marking.self_cost_seconds() > 0.0
+
+
+def test_self_cost_excludes_activity_before_the_profiler_existed(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([1, 2, 3, 4]))
+    busy = ClientProfiler(phase_log=writer)
+    with busy.stage("local_training"):
+        pass
+    with busy.stage("local_evaluation"):
+        pass
+
+    fresh = ClientProfiler()
+    with fresh.stage("local_training"):
+        pass
+    assert fresh.self_cost_seconds() < busy.self_cost_seconds()
+
+
+def test_profiler_self_time_is_not_restored_as_a_stage():
+    record = {
+        "local_training_time": 2.0,
+        "profiler_self_time": 0.01,
+        "client_total_time": 2.0,
+    }
+    cp = ClientProfiler.from_metric_record(record)
+    assert cp.get_timing("local_training") == 2.0
+    assert cp.get_timing("profiler_self") is None
+
+
 def test_from_metric_record_roundtrip():
     src = {
         "data_loading_time": 1.5,
