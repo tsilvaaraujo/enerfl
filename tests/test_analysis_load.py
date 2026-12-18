@@ -67,6 +67,9 @@ def test_events_file_is_read_as_the_phase_log(tmp_path):
 def test_the_server_metrics_csv_is_not_taken_for_a_host(tmp_path):
     write_host(tmp_path, "nid0", [(0, 0.0), (SECOND, 100.0)])
     (tmp_path / "metrics_FedAvg_c64_6987.csv").write_text("round,total_energy_joules\n1,5\n")
+    (tmp_path / "metrics_FedAvg_c64_6987.meta.json").write_text(
+        json.dumps({"run_id": "6987"})
+    )
 
     clients = load_clients(str(tmp_path))
     assert [client.host for client in clients] == ["nid0"]
