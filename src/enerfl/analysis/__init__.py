@@ -29,6 +29,14 @@ from .phases import (
     attribute_by_domain,
 )
 from .energy_analysis import ClientRun, EnergyAnalysis, Fact, load_clients
+from .run_comparison import (
+    RunSummary,
+    load_run,
+    load_runs,
+    parse_run_name,
+    summary_rows,
+    write_comparison_csv,
+)
 from .timeseries import EnergyTimeSeries, SourceKey, SourceSeries
 
 __all__ = [
@@ -66,4 +74,10 @@ __all__ = [
     "EnergyAnalysis",
     "Fact",
     "load_clients",
+    "RunSummary",
+    "load_run",
+    "load_runs",
+    "parse_run_name",
+    "summary_rows",
+    "write_comparison_csv",
 ]
