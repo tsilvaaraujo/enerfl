@@ -1,7 +1,7 @@
 import time
 from collections.abc import Callable
 from logging import INFO
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from flwr.common import ArrayRecord, ConfigRecord, Message, MetricRecord, log
 from flwr.serverapp import Grid
@@ -18,6 +18,9 @@ except ImportError:
 from ._safe import failure_summary, guard
 from .network import read_network_counters
 from .server import Profiler
+
+if TYPE_CHECKING:
+    from .energy import PhaseLogWriter
 
 
 class _SendReceiveResult(NamedTuple):
@@ -45,9 +48,21 @@ class _Exchange(NamedTuple):
 
 
 class _ProfiledStrategy(Strategy):
-    def __init__(self, strategy: Strategy, profiler: Profiler) -> None:
+    def __init__(
+        self,
+        strategy: Strategy,
+        profiler: Profiler,
+        phase_log: "PhaseLogWriter | None" = None,
+    ) -> None:
         self._strategy = strategy
         self._profiler = profiler
+        self._phase_log = phase_log
+
+    def _mark(self, phase: str) -> None:
+        if self._phase_log is None:
+            return
+        with guard("server.phase.mark"):
+            self._phase_log.mark(phase)
 
     def summary(self) -> None:
         self._strategy.summary()
@@ -164,6 +179,7 @@ class _ProfiledStrategy(Strategy):
         self, grid, current_round, arrays, train_config, timeout, _t, _rec,
         result,
     ) -> dict[str, Any]:
+        self._mark("wait")
         t0 = _t()
         train_msgs = list(
             self.configure_train(current_round, arrays, train_config, grid)
@@ -175,6 +191,7 @@ class _ProfiledStrategy(Strategy):
 
         ex = self._exchange("train", grid, train_msgs, timeout, _rec)
 
+        self._mark("aggregate_train")
         t0 = _t()
         agg_arrays, agg_metrics = self.aggregate_train(
             current_round, ex.replies,
@@ -189,6 +206,7 @@ class _ProfiledStrategy(Strategy):
         _rec("global_model_update_train", {
             "global_model_update_train_time": _t() - t0,
         })
+        self._mark("wait")
 
         if agg_metrics is not None:
             log(INFO, "\t\u2514\u2500\u2500> Train metrics: %s", agg_metrics)
@@ -211,6 +229,7 @@ class _ProfiledStrategy(Strategy):
 
         ex = self._exchange("evaluate", grid, eval_msgs, timeout, _rec)
 
+        self._mark("aggregate_evaluate")
         t0 = _t()
         agg_eval_metrics = (
             self.aggregate_evaluate(current_round, ex.replies)
@@ -219,6 +238,7 @@ class _ProfiledStrategy(Strategy):
         _rec("metric_aggregation_evaluate", {
             "metric_aggregation_evaluate_time": _t() - t0,
         })
+        self._mark("wait")
 
         if agg_eval_metrics is not None:
             log(INFO, "\t\u2514\u2500\u2500> Eval metrics: %s", agg_eval_metrics)
@@ -332,14 +352,16 @@ def _total_updates(*phase_contexts: dict[str, Any]) -> dict[str, int]:
 
 
 def profiled(
-    strategy: Strategy, profiler: Profiler | None = None
+    strategy: Strategy,
+    profiler: Profiler | None = None,
+    phase_log: "PhaseLogWriter | None" = None,
 ) -> Strategy:
     if profiler is not None and not profiler.enabled:
         return strategy
     if profiler is None:
         profiler = Profiler(enable_timing=True)
     profiler.set_default_algorithm_name(strategy.__class__.__name__)
-    return _ProfiledStrategy(strategy, profiler)
+    return _ProfiledStrategy(strategy, profiler, phase_log=phase_log)
 
 
 def _round_efficiency(
