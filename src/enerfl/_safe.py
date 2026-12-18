@@ -2,6 +2,7 @@ import logging
 import threading
 from collections import Counter
 from contextlib import contextmanager
+from time import perf_counter_ns
 from typing import Any, Iterator
 
 
@@ -9,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _counts: Counter[str] = Counter()
+_time_ns: Counter[str] = Counter()
 
 
 def report_failure(site: str, exc: BaseException) -> None:
@@ -27,10 +29,15 @@ def report_failure(site: str, exc: BaseException) -> None:
 
 @contextmanager
 def guard(site: str) -> Iterator[None]:
+    start = perf_counter_ns()
     try:
         yield
     except Exception as exc:  # noqa: BLE001
         report_failure(site, exc)
+    finally:
+        elapsed = perf_counter_ns() - start
+        with _lock:
+            _time_ns[site] += elapsed
 
 
 def failure_count() -> int:
@@ -56,3 +63,18 @@ def failure_summary() -> dict[str, Any]:
 def reset_failures() -> None:
     with _lock:
         _counts.clear()
+
+
+def guarded_seconds() -> dict[str, float]:
+    with _lock:
+        return {site: ns / 1e9 for site, ns in _time_ns.items()}
+
+
+def guarded_seconds_total() -> float:
+    with _lock:
+        return sum(_time_ns.values()) / 1e9
+
+
+def reset_timings() -> None:
+    with _lock:
+        _time_ns.clear()
