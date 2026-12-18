@@ -1,5 +1,6 @@
 import json
 
+from enerfl import _safe
 from enerfl.energy import Domain, EnergyCounter, EnergyRecorder, PowerMeter
 from enerfl.energy.meta import build_meta, peak_rss_bytes, source_meta
 
@@ -165,3 +166,22 @@ def test_recorder_writes_a_meta_sidecar(tmp_path):
             "max_joules": 256.0,
         }
     ]
+
+
+def test_recorder_meta_times_the_final_flush(tmp_path):
+    counter = ScriptedCounter([100.0, 150.0])
+    _safe.reset_timings()
+    rec = EnergyRecorder(
+        [counter],
+        str(tmp_path),
+        host="node1",
+        flush_interval_s=1e9,
+        clock=clock_from([0.0, 1.0]),
+        wall_clock=clock_from([10, 20]),
+    )
+    rec.sample_once()
+    rec.stop()
+
+    meta = json.loads((tmp_path / "node1.meta.json").read_text())
+    assert "energy.flush" in meta["self_cost"]["guarded_sites"]
+    _safe.reset_timings()

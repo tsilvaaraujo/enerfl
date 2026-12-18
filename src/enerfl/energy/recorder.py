@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from time import monotonic, time_ns
 
-from .._safe import guarded_seconds
+from .._safe import guard, guarded_seconds
 from .accumulator import SourceEnergy
 from .lock import MachineLock
 from .meta import build_meta, peak_rss_bytes
@@ -95,7 +95,8 @@ class EnergyRecorder:
 
     def stop(self) -> "EnergyRecorder":
         self._sampler.stop()
-        self._writer.flush()
+        with guard("energy.flush"):
+            self._writer.flush()
         self._write_meta()
         if self._lock is not None:
             self._lock.release()

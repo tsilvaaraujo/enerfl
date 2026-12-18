@@ -179,6 +179,14 @@ def test_run_records_server_self_cost_globals(monkeypatch):
     assert 0.0 <= g["profiler_intrusion_fraction"] <= 1.0
 
 
+def test_run_times_the_network_counter_reads(monkeypatch):
+    monkeypatch.setattr(st, "read_network_counters", lambda _i=None: None)
+    _safe.reset_timings()
+    _run(Profiler(), _Grid([_Reply(1.0)]))
+    assert "network.read" in _safe.guarded_seconds()
+    _safe.reset_timings()
+
+
 def test_run_completes_when_profiling_code_fails(monkeypatch):
     monkeypatch.setattr(st, "read_network_counters", lambda _i=None: None)
 
