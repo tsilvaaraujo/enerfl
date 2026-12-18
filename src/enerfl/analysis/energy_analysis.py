@@ -23,6 +23,15 @@ DOMAIN_ENERGY = "domain_energy_j"
 CLOSURE_ENERGY = "closure_j"
 CLOSURE_CLOSED = "closure_closed"
 EMISSIONS = "emissions_kg"
+SELF_COST = "self_cost"
+SELF_COST_SITE = "self_cost_site"
+
+_SELF_COST_SCALARS = (
+    "cpu_seconds",
+    "guarded_seconds",
+    "intrusion_fraction",
+    "setup_seconds",
+)
 
 
 @dataclass(frozen=True)
@@ -33,6 +42,7 @@ class ClientRun:
     timings: Mapping[str, float] = field(default_factory=dict)
     payload_bytes: Mapping[str, int] = field(default_factory=dict)
     reference_joules: float | None = None
+    self_cost: Mapping[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -121,6 +131,7 @@ class EnergyAnalysis:
             facts.append(
                 Fact(run_id, host, CLOSURE_CLOSED, "", 1.0 if closure.closed else 0.0)
             )
+            facts.extend(_self_cost_facts(run_id, host, client.self_cost))
         return cls(facts)
 
     @classmethod
@@ -213,6 +224,47 @@ class EnergyAnalysis:
             for host, host_terms in terms.items()
         }
 
+    def self_cost(self) -> dict[str, dict[str, float]]:
+        result: dict[str, dict[str, float]] = {}
+        for fact in self._facts:
+            if fact.kind == SELF_COST:
+                result.setdefault(fact.host, {})[fact.name] = fact.value
+        return result
+
+    def self_cost_sites(self) -> dict[str, dict[str, float]]:
+        result: dict[str, dict[str, float]] = {}
+        for fact in self._facts:
+            if fact.kind == SELF_COST_SITE:
+                result.setdefault(fact.host, {})[fact.name] = fact.value
+        return result
+
+
+def _self_cost_facts(
+    run_id: str, host: str, self_cost: Mapping[str, object]
+) -> list[Fact]:
+    facts: list[Fact] = []
+    for key in _SELF_COST_SCALARS:
+        value = self_cost.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            facts.append(Fact(run_id, host, SELF_COST, key, float(value)))
+    sites = self_cost.get("guarded_sites")
+    if isinstance(sites, Mapping):
+        for site, seconds in sites.items():
+            if isinstance(seconds, (int, float)) and not isinstance(seconds, bool):
+                facts.append(
+                    Fact(run_id, host, SELF_COST_SITE, str(site), float(seconds))
+                )
+    return facts
+
+
+def _self_cost(meta_path: Path) -> dict:
+    try:
+        meta = json.loads(meta_path.read_text())
+    except (OSError, ValueError):
+        return {}
+    value = meta.get("self_cost")
+    return value if isinstance(value, dict) else {}
+
 
 def _reference_joules(meta_path: Path) -> float | None:
     try:
@@ -247,6 +299,7 @@ def load_clients(run_dir: str) -> list[ClientRun]:
                 energy,
                 phases=phases,
                 reference_joules=_reference_joules(meta_path),
+                self_cost=_self_cost(meta_path),
             )
         )
     return clients

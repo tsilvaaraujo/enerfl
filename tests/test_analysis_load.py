@@ -9,7 +9,9 @@ from enerfl.energy.writer import TimeSeriesWriter
 SECOND = 1_000_000_000
 
 
-def write_host(directory, host, points, *, phases=None, meta=True, reference=None):
+def write_host(
+    directory, host, points, *, phases=None, meta=True, reference=None, self_cost=None
+):
     directory.mkdir(parents=True, exist_ok=True)
     writer = TimeSeriesWriter(str(directory / f"{host}.csv"), flush_interval_s=3600.0)
     for timestamp_ns, joules in points:
@@ -21,6 +23,8 @@ def write_host(directory, host, points, *, phases=None, meta=True, reference=Non
         payload = {"host": host}
         if reference is not None:
             payload["reference_joules"] = reference
+        if self_cost is not None:
+            payload["self_cost"] = self_cost
         (directory / f"{host}.meta.json").write_text(json.dumps(payload))
     if phases is not None:
         with open(directory / f"{host}.events.csv", "w", newline="") as handle:
@@ -119,3 +123,34 @@ def test_a_non_numeric_reference_is_ignored(tmp_path):
     write_host(tmp_path, "nid0", [(0, 0.0), (SECOND, 100.0)], reference="oops")
     [client] = load_clients(str(tmp_path))
     assert client.reference_joules is None
+
+
+def test_self_cost_is_read_from_the_meta(tmp_path):
+    self_cost = {
+        "cpu_seconds": 1.2,
+        "guarded_seconds": 0.5,
+        "intrusion_fraction": 0.05,
+        "setup_seconds": 0.1,
+        "guarded_sites": {"energy.setup": 0.1, "energy.sample.node": 0.4},
+    }
+    write_host(
+        tmp_path, "nid0", [(0, 0.0), (SECOND, 100.0)], self_cost=self_cost
+    )
+    analysis = EnergyAnalysis.load(str(tmp_path))
+    assert analysis.self_cost()["nid0"] == {
+        "cpu_seconds": 1.2,
+        "guarded_seconds": 0.5,
+        "intrusion_fraction": 0.05,
+        "setup_seconds": 0.1,
+    }
+    assert analysis.self_cost_sites()["nid0"] == {
+        "energy.setup": 0.1,
+        "energy.sample.node": 0.4,
+    }
+
+
+def test_a_meta_without_self_cost_yields_no_self_cost_facts(tmp_path):
+    write_host(tmp_path, "nid0", [(0, 0.0), (SECOND, 100.0)])
+    analysis = EnergyAnalysis.load(str(tmp_path))
+    assert analysis.self_cost() == {}
+    assert analysis.self_cost_sites() == {}

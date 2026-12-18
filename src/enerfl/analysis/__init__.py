@@ -12,6 +12,7 @@ from .dashboard import (
     domain_energy_figure,
     phase_energy_figure,
     power_over_time_figure,
+    self_cost_figure,
     stage_time_figure,
     write_dashboard,
 )
@@ -60,6 +61,7 @@ __all__ = [
     "stage_time_figure",
     "communication_figure",
     "carbon_figure",
+    "self_cost_figure",
     "ClientRun",
     "EnergyAnalysis",
     "Fact",

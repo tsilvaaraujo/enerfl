@@ -6,6 +6,7 @@ from enerfl.analysis import (
     closure_figure,
     domain_energy_figure,
     phase_energy_figure,
+    self_cost_figure,
 )
 from enerfl.energy import Domain, Method
 from enerfl.energy.accumulator import SourceEnergy
@@ -48,3 +49,17 @@ def test_closure_panel_reads_the_analysis(tmp_path):
     fig = closure_figure(analysis(tmp_path).closures())
     assert [t.name for t in fig.data] == ["node", "reference"]
     assert fig.layout.annotations[0].text == "✓"
+
+
+def test_self_cost_panel_reads_the_analysis(tmp_path):
+    energy = node_series(tmp_path, "nid0", [(0, 0.0), (2 * SECOND, 200.0)])
+    self_cost = {
+        "guarded_seconds": 0.5,
+        "intrusion_fraction": 0.05,
+        "guarded_sites": {"energy.setup": 0.1, "energy.sample.node": 0.4},
+    }
+    client = ClientRun("nid0", energy, self_cost=self_cost)
+    built = EnergyAnalysis.from_clients([client], job_id="6987")
+    fig = self_cost_figure(built.self_cost_sites())
+    setup = next(t for t in fig.data if t.name == "energy.setup")
+    assert list(setup.y) == [0.1]
