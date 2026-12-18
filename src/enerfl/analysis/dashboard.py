@@ -492,9 +492,17 @@ def build_dashboard(
         communication = server.communication()
         if any(value is not None for value in communication.values()):
             figures.append(communication_figure(communication, dark=dark))
-        carbon = server.carbon()
-        if any(value is not None for value in carbon.values()):
-            figures.append(carbon_figure(carbon, dark=dark))
+    emissions = analysis.emissions()
+    if emissions:
+        node_energy = sum(
+            domains.get(Domain.NODE.value, 0.0)
+            for domains in analysis.domain_energy().values()
+        )
+        carbon = {
+            "energy_joules": node_energy,
+            "emissions_kg": sum(emissions.values()),
+        }
+        figures.append(carbon_figure(carbon, dark=dark))
     return write_dashboard(
         figures, path, title=title, dark=dark, plotlyjs=plotlyjs
     )

@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from .dashboard import build_dashboard
+from .emissions import intensity_for
 from .energy_analysis import EnergyAnalysis
 from .server_metrics import ServerMetrics
 
@@ -28,13 +29,33 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--title", default=None, help="page title")
     parser.add_argument("--dark", action="store_true", help="use the dark theme")
+    parser.add_argument(
+        "--region",
+        default=None,
+        help="grid region for carbon intensity (e.g. USA-TVA)",
+    )
+    parser.add_argument(
+        "--carbon-intensity",
+        type=float,
+        default=None,
+        help="carbon intensity in gCO2/kWh (overrides --region)",
+    )
     args = parser.parse_args(argv)
 
     run_dir = Path(args.run_dir)
     if not run_dir.is_dir():
         parser.error(f"not a directory: {run_dir}")
 
-    analysis = EnergyAnalysis.load(str(run_dir))
+    if args.carbon_intensity is not None:
+        intensity = args.carbon_intensity
+    elif args.region is not None:
+        intensity = intensity_for(args.region)
+    else:
+        intensity = None
+
+    analysis = EnergyAnalysis.load(
+        str(run_dir), carbon_intensity_gco2_per_kwh=intensity
+    )
     if not analysis.facts():
         print(f"no client energy found under {run_dir}", file=sys.stderr)
 

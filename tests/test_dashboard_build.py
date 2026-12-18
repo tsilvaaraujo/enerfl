@@ -35,12 +35,14 @@ def write_series(path):
     writer.flush()
 
 
-def analysis(tmp_path):
+def analysis(tmp_path, *, carbon_intensity=None):
     write_series(tmp_path / "nid0.csv")
     energy = EnergyTimeSeries.from_csv(str(tmp_path / "nid0.csv"))
     phases = PhaseLog.from_pairs([(0, "fit"), (2 * SECOND, "wait")])
     client = ClientRun("nid0", energy, phases=phases, reference_joules=500.0)
-    return EnergyAnalysis.from_clients([client], job_id="6987")
+    return EnergyAnalysis.from_clients(
+        [client], job_id="6987", carbon_intensity_gco2_per_kwh=carbon_intensity
+    )
 
 
 def test_builds_a_page_with_the_three_summary_panels(tmp_path):
@@ -73,7 +75,7 @@ def test_builds_from_a_loaded_run_directory(tmp_path):
     assert out.read_text(encoding="utf-8").count('class="panel"') == 3
 
 
-def server_metrics(tmp_path, *, communication=True, carbon=False):
+def server_metrics(tmp_path, *, communication=True):
     profiler = Profiler(enabled=True)
     profiler.set_round(1)
     profiler.record(
@@ -84,9 +86,6 @@ def server_metrics(tmp_path, *, communication=True, carbon=False):
         profiler.record_global("total_bytes_sent", 3000)
         profiler.record_global("total_bytes_received", 1500)
         profiler.record_global("total_bytes", 4500)
-    if carbon:
-        profiler.record_global("total_energy_joules", 1_200_000.0)
-        profiler.record_global("total_emissions_kg", 0.0123)
     profiler.to_csv(str(tmp_path / "m.csv"))
     return ServerMetrics.from_csv(str(tmp_path / "m.csv"))
 
@@ -113,15 +112,23 @@ def test_server_without_communication_adds_only_the_stage_panel(tmp_path):
     assert out.read_text(encoding="utf-8").count('class="panel"') == 4
 
 
-def test_the_carbon_panel_is_added_when_present(tmp_path):
+def test_the_carbon_panel_comes_from_analysis_emissions(tmp_path):
     out = tmp_path / "dashboard.html"
     build_dashboard(
-        analysis(tmp_path),
+        analysis(tmp_path, carbon_intensity=400.0),
         str(out),
-        server=server_metrics(tmp_path, carbon=True),
+        server=server_metrics(tmp_path),
         plotlyjs=False,
     )
     assert out.read_text(encoding="utf-8").count('class="panel"') == 6
+
+
+def test_the_carbon_panel_needs_no_server(tmp_path):
+    out = tmp_path / "dashboard.html"
+    build_dashboard(
+        analysis(tmp_path, carbon_intensity=400.0), str(out), plotlyjs=False
+    )
+    assert out.read_text(encoding="utf-8").count('class="panel"') == 4
 
 
 def test_missing_plotly_raises(tmp_path, monkeypatch):
