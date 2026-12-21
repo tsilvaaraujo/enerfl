@@ -1,4 +1,4 @@
-from .client import ClientProfiler, FL_CLIENT_STAGES
+from .client import ClientProfiler, FL_CLIENT_STAGES, profiled_client
 from .collectors import (
     CompressionCollector,
     MessageCountCollector,
@@ -41,6 +41,7 @@ __all__ = [
     "CompressionCollector",
     "FL_CLIENT_STAGES",
     "profiled",
+    "profiled_client",
     "compare_runs",
     "compare_runs_to_csv",
 ]

@@ -1,8 +1,10 @@
 import time
 
+import pytest
+
 from enerfl._safe import failure_sites, reset_failures
 from enerfl.analysis import PhaseLog
-from enerfl.client import ClientProfiler
+from enerfl.client import ClientProfiler, profiled_client
 from enerfl.energy import PhaseLogWriter
 
 
@@ -71,6 +73,69 @@ def test_stages_mark_phases_and_wait_closes_the_active_work(tmp_path):
         (20, 30, "local_evaluation"),
         (30, 40, "wait"),
     ]
+
+
+def test_mark_idle_closes_the_active_work_with_a_wait_phase(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([10, 20]))
+    cp = ClientProfiler(phase_log=writer)
+    with cp.stage("local_training"):
+        pass
+    cp.mark_idle()
+
+    log = PhaseLog.from_csv(str(path))
+    intervals = [
+        (i.start_ns, i.end_ns, i.phase) for i in log.intervals(end_ns=30)
+    ]
+    assert intervals == [
+        (10, 20, "local_training"),
+        (20, 30, "wait"),
+    ]
+
+
+def test_profiled_client_injects_the_profiler_and_marks_idle(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([10, 20]))
+    seen = {}
+
+    def factory(context):
+        seen["context"] = context
+        return ClientProfiler(phase_log=writer)
+
+    @profiled_client(factory)
+    def handler(message, context, cp):
+        seen["message"] = message
+        seen["cp"] = cp
+        with cp.stage("local_training"):
+            pass
+        return "reply"
+
+    result = handler("MSG", "CTX")
+
+    assert result == "reply"
+    assert seen["message"] == "MSG"
+    assert seen["context"] == "CTX"
+    assert isinstance(seen["cp"], ClientProfiler)
+    log = PhaseLog.from_csv(str(path))
+    phases = [i.phase for i in log.intervals(end_ns=30)]
+    assert phases == ["local_training", "wait"]
+
+
+def test_profiled_client_does_not_mark_idle_when_the_handler_raises(tmp_path):
+    path = tmp_path / "node.events.csv"
+    writer = PhaseLogWriter(str(path), wall_clock=FakeClock([10, 20]))
+
+    @profiled_client(lambda context: ClientProfiler(phase_log=writer))
+    def handler(message, context, cp):
+        with cp.stage("local_training"):
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        handler("MSG", "CTX")
+
+    log = PhaseLog.from_csv(str(path))
+    phases = [i.phase for i in log.intervals(end_ns=30)]
+    assert phases == ["local_training"]
 
 
 def test_no_phase_log_times_without_writing(tmp_path):
