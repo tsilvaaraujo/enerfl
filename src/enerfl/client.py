@@ -1,6 +1,7 @@
+import functools
 import time
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Generator
+from typing import TYPE_CHECKING, Any, Callable, Generator
 
 from ._safe import guard, guarded_seconds_total
 from .csv_writer import MetricsCSVWriter
@@ -61,6 +62,15 @@ class ClientProfiler:
             return
         with guard("client.phase.mark"):
             self._phase_log.mark(phase)
+
+    def mark_idle(self) -> None:
+        """Mark the client idle between rounds, mirroring the server wait phase.
+
+        The client is dormant after it replies while the server aggregates and
+        the slowest peer finishes. Emitting a wait marker here closes the last
+        work phase so idle time is attributed to wait rather than inflating it.
+        """
+        self.mark("wait")
 
     def record(self, name: str, **metrics: Any) -> None:
         self._extras.setdefault(name, {}).update(metrics)
@@ -153,3 +163,30 @@ class ClientProfiler:
         if b is not None:
             parts.append(f"{b:,} bytes")
         print(f"  {stage_name}: {' | '.join(parts)}")
+
+
+def profiled_client(
+    profiler_factory: Callable[[Any], "ClientProfiler"],
+) -> Callable[[Callable], Callable]:
+    """Wrap a Flower ClientApp handler so the profiler owns the round lifecycle.
+
+    This mirrors ``profiled`` on the server. ``profiler_factory`` is called with
+    the round ``Context`` and returns the ClientProfiler for that round, the
+    handler is invoked as ``handler(message, context, profiler)``, and when it
+    returns normally the client is marked idle so the inter-round wait is
+    attributed to a wait phase instead of inflating the last work phase. A
+    handler that raises is left to propagate without an idle marker.
+    """
+
+    def decorator(handler: Callable) -> Callable:
+        @functools.wraps(handler)
+        def wrapper(message: Any, context: Any) -> Any:
+            profiler = profiler_factory(context)
+            result = handler(message, context, profiler)
+            if profiler is not None:
+                profiler.mark_idle()
+            return result
+
+        return wrapper
+
+    return decorator
